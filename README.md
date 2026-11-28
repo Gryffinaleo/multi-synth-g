@@ -95,7 +95,7 @@ python main.py export-multi --count 20 --start 5401
 
 当前唯一生成配置为 `configs/generation.json`，不依赖 `build_dataset.sh` 或 `build_dataset.py`。
 
-- 顶层配置：共享图像尺寸、采样数、线程、种子、退化、视角、单位、划分比例和资产映射。
+- 顶层配置：共享图像尺寸、采样数、线程、种子、退化、视角、单位、划分比例和资产映射；`base_scene` 显式指定项目自建的可编辑压力表基础场景。
 - `profiles`：各表型的内部模式、输出目录、起始种子、资产库及相机/尺寸/布局覆盖项；所选 profile 与顶层配置合并。
 - `catalog` 与 `analog`：压力表量程、分度、双刻度、颜色带和印字方向。双刻度由同一物理映射换算，支持 MPa、kPa、bar、psi、kgf/cm²。
 - `digital`、`assets`：数显字符、单位、LCD/LED、屏幕及模型对象映射。
@@ -110,7 +110,7 @@ multi-synth-g/
 ├── assets/                 # Blender 模型、字体、HDR、生成模板与资产说明
 ├── configs/generation.json # 唯一生成配置
 ├── gauge_dataset/
-│   ├── host/               # 宿主侧生成、资产预处理、退化与复核
+│   ├── host/               # 宿主侧生成、退化与复核
 │   ├── modeling/           # 可编辑第二阶段模板建模脚本
 │   ├── synth/              # Blender 场景、标注与生产校验
 │   ├── synth_assets/       # 当前资产合成管线及 Blender 入口
@@ -119,7 +119,6 @@ multi-synth-g/
 ├── data/                   # 已有生成数据、检查批次和校验报告
 ├── docs/                   # 调研、参考图和后续记录
 ├── references/             # 参考图像
-├── output/、outputs/       # 临时输出与可再生预处理缓存
 ├── main.py                 # 统一命令入口
 ├── pyproject.toml
 └── requirements.txt
@@ -167,11 +166,11 @@ python main.py export-classify --task range \
 
 - 方形左右式和矩形上下式温湿度模板不在当前生成范围内。
 - 原始标注仅接受 schema v2；旧 `gauges/arcs/pointers` 或 v1 数据需要重新生成，不提供旧格式兼容写出。
-- 压力表盘清理结果位于 `outputs/synth_assets/dial_texture/`，属于可再生缓存，缺失时会自动重建。
+- 压力表盘使用 Blender 内存中性图像，不依赖旧印字贴图或 `outputs/` 中间缓存。
 - 生成成功不等于视觉质量验收完成；正式批次仍需检查校验报告、模型和抽检图像。
 
 ## 许可与第三方资产
 
-`pyproject.toml` 声明项目许可为 MIT，但当前根目录未提供独立的 `LICENSE` 文件；正式发布前应补齐许可文本并确认版权主体。
+项目代码采用 [MIT License](LICENSE)，版权主体为 `multi-synth-g contributors`。
 
-`assets/` 含第三方或外部来源的模型、字体、HDR 与参考材料，当前未附完整第三方许可清单。这些材料不当然适用项目代码许可；复制、再分发或商用前应逐项核查授权，并保留原许可与署名文件。
+`assets/` 与 `references/` 中的第三方或外部来源模型、字体、HDR、贴图和参考图不当然适用 MIT；当前未附完整第三方许可清单。复制、再分发或商用前应逐项核查授权，并保留原许可与署名文件。项目自建的参数化模型源码适用 MIT，但生成资产中如含第三方内容，仍须遵循对应第三方许可。

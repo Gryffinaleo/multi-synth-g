@@ -1,0 +1,1543 @@
+{
+  "output": "data/high-quality",
+  "n_gauges": {
+    "1": 1.0
+  },
+  "multi_n_gauges": {
+    "2": 1.0
+  },
+  "composition_version": 4,
+  "mode_layouts": {
+    "gauge": {
+      "xy": [
+        0.0,
+        0.0
+      ],
+      "roll": [
+        -8.0,
+        8.0
+      ],
+      "jitter": 0.06
+    },
+    "digital": {
+      "xy": [
+        0.0,
+        0.0
+      ],
+      "roll": [
+        -6.0,
+        6.0
+      ],
+      "jitter": 0.04
+    },
+    "thermometer": {
+      "xy": [
+        0.0,
+        0.0
+      ],
+      "roll": [
+        -4.0,
+        4.0
+      ],
+      "jitter": 0.03
+    },
+    "thermo_hygrometer": {
+      "xy": [
+        0.0,
+        0.0
+      ],
+      "roll": [
+        0.0,
+        0.0
+      ],
+      "jitter": 0.0
+    },
+    "digital_indicator": {
+      "xy": [
+        0.0,
+        0.0
+      ],
+      "roll": [
+        0.0,
+        0.0
+      ],
+      "jitter": 0.0
+    }
+  },
+  "count": 20,
+  "asset_library": "assets/blender_project",
+  "base_scene": "assets/generated/gauge/template.blend",
+  "screen_px": [
+    1024,
+    512
+  ],
+  "samples": 48,
+  "max_bounces": 8,
+  "transmission_bounces": 8,
+  "negative_prob": 0.0,
+  "wall_prob": 0.25,
+  "source_mix": {
+    "analog_pointer": {
+      "procedural": 1.0
+    },
+    "digital_display": {
+      "asset_klein": 1.0
+    },
+    "liquid_column": {
+      "asset_glass": 1.0
+    }
+  },
+  "digital": {
+    "lcd_prob": 1.0,
+    "digits4_prob": 0.8,
+    "overload_prob": 0.0,
+    "blank_prob": 0.0,
+    "unit_font": "arial.ttf",
+    "allowed_units": [
+      "kV",
+      "V",
+      "mV",
+      "μV",
+      "A",
+      "mA",
+      "μA",
+      "Ω",
+      "mΩ",
+      "μΩ",
+      "H",
+      "mH",
+      "μH",
+      "nH",
+      "F",
+      "mF",
+      "μF",
+      "nF",
+      "°C",
+      "°F"
+    ]
+  },
+  "mercury": {
+    "label_step_target": 10.0
+  },
+  "degradation": {
+    "blur": 0.0,
+    "motion_blur": 0.0,
+    "noise": 0.0,
+    "jpeg": 0.0,
+    "exposure": 0.0,
+    "glare": 0.0,
+    "shadow": 0.0,
+    "color_cast": 0.0,
+    "vignette": 0.0
+  },
+  "ood": {
+    "degradation_boost": 1.5,
+    "view_angle_boost": 10.0
+  },
+  "layouts": {
+    "analog_pointer": {
+      "xy": [
+        -1.45,
+        0.0
+      ],
+      "roll": [
+        -5.0,
+        5.0
+      ],
+      "jitter": 0.05
+    },
+    "digital_display": {
+      "xy": [
+        0.35,
+        0.05
+      ],
+      "roll": [
+        -4.0,
+        4.0
+      ],
+      "jitter": 0.04
+    },
+    "liquid_column": {
+      "xy": [
+        1.55,
+        0.0
+      ],
+      "roll": [
+        -3.0,
+        3.0
+      ],
+      "jitter": 0.03
+    }
+  },
+  "assets": {
+    "digital": {
+      "asset_klein": {
+        "blend": "KLEIN_YOOLS/Digital Multimeter.blend",
+        "objects": [
+          "_gltfNode_0",
+          "_gltfNode_1"
+        ],
+        "front_axis": [
+          0.0,
+          -1.0,
+          0.0
+        ],
+        "up_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "target_axis": "width",
+        "target_size": 1.0,
+        "unit": "V",
+        "screen": {
+          "glass_object": "_gltfNode_0",
+          "inset": 0.001,
+          "depth_offset": 0.002
+        }
+      }
+    },
+    "mercury": {
+      "asset_glass": {
+        "blend": "thermometer/thermometer.blend",
+        "objects": [
+          "Thermometer",
+          "Torus.002",
+          "Cube",
+          "Cylinder.001",
+          "Cylinder.002",
+          "Sphere",
+          "Sphere.001",
+          "Sphere.002",
+          "Sphere.003",
+          "Sphere.004"
+        ],
+        "front_axis": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "up_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "target_axis": "height",
+        "target_size": 2.4,
+        "unit": "°C",
+        "plate_object": "Cylinder.001",
+        "tube_object": "Sphere.003",
+        "liquid_object": "Sphere.004",
+        "scale_span_fraction": [
+          0.03,
+          0.97
+        ],
+        "label_x_fraction": 0.28,
+        "tick_x_fraction": [
+          0.08,
+          0.2
+        ],
+        "unit_y_fraction": 1.04,
+        "label_size": 0.075
+      }
+    },
+    "thermo_hygrometer": {
+      "round_hygro": {
+        "blend": "round_hygro/template.blend",
+        "collection": "MODEL_round_hygro",
+        "front_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "up_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "target_axis": "width",
+        "target_size": 3.0
+      },
+      "circular_hygro": {
+        "blend": "circular_hygro/template.blend",
+        "collection": "MODEL_circular_hygro",
+        "front_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "up_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "target_axis": "width",
+        "target_size": 3.0
+      }
+    },
+    "digital_indicator": {
+      "digital_indicator": {
+        "blend": "digital_indicator/template.blend",
+        "collection": "MODEL_digital_indicator",
+        "front_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "up_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "target_axis": "height",
+        "target_size": 3.0,
+        "screen": {
+          "glass_object": "SCREEN_GLASS",
+          "inset": 0.01,
+          "depth_offset": 0.002
+        }
+      },
+      "digital_holdout": {
+        "blend": "digital_holdout/template.blend",
+        "collection": "MODEL_digital_holdout",
+        "front_axis": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "up_axis": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "target_axis": "height",
+        "target_size": 3.0,
+        "screen": {
+          "glass_object": "SCREEN_GLASS",
+          "inset": 0.01,
+          "depth_offset": 0.002
+        }
+      }
+    }
+  },
+  "start_seed": 5001,
+  "width": 960,
+  "height": 960,
+  "threads": 4,
+  "denoise": true,
+  "camera_roll_deg": [
+    -15.0,
+    15.0
+  ],
+  "wall_texture_prob": 0.15,
+  "prop_prob": 0.0,
+  "type_size_targets": {
+    "analog_pointer": [
+      0.55,
+      0.85
+    ],
+    "digital_display": [
+      0.45,
+      0.85
+    ],
+    "liquid_column": [
+      0.45,
+      0.9
+    ]
+  },
+  "jpeg_quality": 95,
+  "jpeg_quality_range": [
+    90,
+    96
+  ],
+  "catalog": {
+    "version": 1,
+    "source": "assets/指针式压力表刻度参考.md",
+    "note": "rows = [value_min, value_max, division_value, total_divisions]; divisions*division must equal value_max-value_min",
+    "blocks": [
+      {
+        "case_mm": [
+          40,
+          50,
+          60
+        ],
+        "classes": [
+          "2.5",
+          "4.0"
+        ],
+        "rows": [
+          [
+            0.0,
+            0.1,
+            0.005,
+            20
+          ],
+          [
+            0.0,
+            1.0,
+            0.05,
+            20
+          ],
+          [
+            0.0,
+            10.0,
+            0.5,
+            20
+          ],
+          [
+            -0.1,
+            0.0,
+            0.005,
+            20
+          ],
+          [
+            -0.1,
+            0.9,
+            0.05,
+            20
+          ],
+          [
+            0.0,
+            0.16,
+            0.005,
+            32
+          ],
+          [
+            0.0,
+            1.6,
+            0.05,
+            32
+          ],
+          [
+            0.0,
+            16.0,
+            0.5,
+            32
+          ],
+          [
+            -0.1,
+            0.06,
+            0.005,
+            32
+          ],
+          [
+            -0.1,
+            1.5,
+            0.05,
+            32
+          ],
+          [
+            0.0,
+            0.25,
+            0.01,
+            25
+          ],
+          [
+            0.0,
+            2.5,
+            0.1,
+            25
+          ],
+          [
+            0.0,
+            25.0,
+            1.0,
+            25
+          ],
+          [
+            -0.1,
+            0.15,
+            0.01,
+            25
+          ],
+          [
+            -0.1,
+            2.4,
+            0.1,
+            25
+          ],
+          [
+            0.0,
+            0.4,
+            0.02,
+            20
+          ],
+          [
+            0.0,
+            4.0,
+            0.2,
+            20
+          ],
+          [
+            0.0,
+            40.0,
+            2.0,
+            20
+          ],
+          [
+            -0.1,
+            0.3,
+            0.02,
+            20
+          ],
+          [
+            0.0,
+            0.6,
+            0.02,
+            30
+          ],
+          [
+            0.0,
+            6.0,
+            0.2,
+            30
+          ],
+          [
+            0.0,
+            60.0,
+            2.0,
+            30
+          ],
+          [
+            -0.1,
+            0.5,
+            0.02,
+            30
+          ]
+        ]
+      },
+      {
+        "case_mm": [
+          100
+        ],
+        "classes": [
+          "1.6",
+          "2.5"
+        ],
+        "rows": [
+          [
+            0.0,
+            0.1,
+            0.002,
+            50
+          ],
+          [
+            0.0,
+            1.0,
+            0.02,
+            50
+          ],
+          [
+            0.0,
+            10.0,
+            0.2,
+            50
+          ],
+          [
+            0.0,
+            100.0,
+            2.0,
+            50
+          ],
+          [
+            -0.1,
+            0.0,
+            0.002,
+            50
+          ],
+          [
+            -0.1,
+            0.9,
+            0.02,
+            50
+          ],
+          [
+            0.0,
+            0.16,
+            0.005,
+            32
+          ],
+          [
+            0.0,
+            1.6,
+            0.05,
+            32
+          ],
+          [
+            0.0,
+            16.0,
+            0.5,
+            32
+          ],
+          [
+            -0.1,
+            0.06,
+            0.005,
+            32
+          ],
+          [
+            -0.1,
+            1.5,
+            0.05,
+            32
+          ],
+          [
+            0.0,
+            0.25,
+            0.005,
+            50
+          ],
+          [
+            0.0,
+            2.5,
+            0.05,
+            50
+          ],
+          [
+            0.0,
+            25.0,
+            0.5,
+            50
+          ],
+          [
+            -0.1,
+            0.15,
+            0.005,
+            50
+          ],
+          [
+            -0.1,
+            2.4,
+            0.05,
+            50
+          ],
+          [
+            0.0,
+            0.4,
+            0.01,
+            40
+          ],
+          [
+            0.0,
+            4.0,
+            0.1,
+            40
+          ],
+          [
+            0.0,
+            40.0,
+            1.0,
+            40
+          ],
+          [
+            -0.1,
+            0.3,
+            0.01,
+            40
+          ],
+          [
+            0.0,
+            0.6,
+            0.02,
+            30
+          ],
+          [
+            0.0,
+            6.0,
+            0.2,
+            30
+          ],
+          [
+            0.0,
+            60.0,
+            2.0,
+            30
+          ],
+          [
+            -0.1,
+            0.5,
+            0.02,
+            30
+          ]
+        ]
+      },
+      {
+        "case_mm": [
+          100
+        ],
+        "classes": [
+          "1.0"
+        ],
+        "rows": [
+          [
+            0.0,
+            0.1,
+            0.002,
+            50
+          ],
+          [
+            0.0,
+            1.0,
+            0.02,
+            50
+          ],
+          [
+            0.0,
+            10.0,
+            0.2,
+            50
+          ],
+          [
+            0.0,
+            100.0,
+            2.0,
+            50
+          ],
+          [
+            -0.1,
+            0.0,
+            0.002,
+            50
+          ],
+          [
+            -0.1,
+            0.9,
+            0.02,
+            50
+          ],
+          [
+            0.0,
+            0.16,
+            0.002,
+            80
+          ],
+          [
+            0.0,
+            1.6,
+            0.02,
+            80
+          ],
+          [
+            0.0,
+            16.0,
+            0.2,
+            80
+          ],
+          [
+            -0.1,
+            0.06,
+            0.002,
+            80
+          ],
+          [
+            -0.1,
+            1.5,
+            0.02,
+            80
+          ],
+          [
+            0.0,
+            0.25,
+            0.005,
+            50
+          ],
+          [
+            0.0,
+            2.5,
+            0.05,
+            50
+          ],
+          [
+            0.0,
+            25.0,
+            0.5,
+            50
+          ],
+          [
+            -0.1,
+            0.15,
+            0.005,
+            50
+          ],
+          [
+            -0.1,
+            2.4,
+            0.05,
+            50
+          ],
+          [
+            0.0,
+            0.4,
+            0.005,
+            80
+          ],
+          [
+            0.0,
+            4.0,
+            0.05,
+            80
+          ],
+          [
+            0.0,
+            40.0,
+            0.5,
+            80
+          ],
+          [
+            -0.1,
+            0.3,
+            0.005,
+            80
+          ],
+          [
+            0.0,
+            0.6,
+            0.01,
+            60
+          ],
+          [
+            0.0,
+            6.0,
+            0.1,
+            60
+          ],
+          [
+            0.0,
+            60.0,
+            1.0,
+            60
+          ],
+          [
+            -0.1,
+            0.5,
+            0.01,
+            60
+          ]
+        ]
+      },
+      {
+        "case_mm": [
+          150,
+          200,
+          250
+        ],
+        "classes": [
+          "1.0",
+          "1.6",
+          "2.5"
+        ],
+        "rows": [
+          [
+            0.0,
+            0.1,
+            0.002,
+            50
+          ],
+          [
+            0.0,
+            1.0,
+            0.02,
+            50
+          ],
+          [
+            0.0,
+            10.0,
+            0.2,
+            50
+          ],
+          [
+            0.0,
+            100.0,
+            2.0,
+            50
+          ],
+          [
+            -0.1,
+            0.0,
+            0.002,
+            50
+          ],
+          [
+            -0.1,
+            0.9,
+            0.02,
+            50
+          ],
+          [
+            0.0,
+            0.16,
+            0.002,
+            80
+          ],
+          [
+            0.0,
+            1.6,
+            0.02,
+            80
+          ],
+          [
+            0.0,
+            16.0,
+            0.2,
+            80
+          ],
+          [
+            -0.1,
+            0.06,
+            0.002,
+            80
+          ],
+          [
+            -0.1,
+            1.5,
+            0.02,
+            80
+          ],
+          [
+            0.0,
+            0.25,
+            0.005,
+            50
+          ],
+          [
+            0.0,
+            2.5,
+            0.05,
+            50
+          ],
+          [
+            0.0,
+            25.0,
+            0.5,
+            50
+          ],
+          [
+            -0.1,
+            0.15,
+            0.005,
+            50
+          ],
+          [
+            -0.1,
+            2.4,
+            0.05,
+            50
+          ],
+          [
+            0.0,
+            0.4,
+            0.005,
+            80
+          ],
+          [
+            0.0,
+            4.0,
+            0.05,
+            80
+          ],
+          [
+            0.0,
+            40.0,
+            0.5,
+            80
+          ],
+          [
+            -0.1,
+            0.3,
+            0.005,
+            80
+          ],
+          [
+            0.0,
+            0.6,
+            0.01,
+            60
+          ],
+          [
+            0.0,
+            6.0,
+            0.1,
+            60
+          ],
+          [
+            0.0,
+            60.0,
+            1.0,
+            60
+          ],
+          [
+            -0.1,
+            0.5,
+            0.01,
+            60
+          ]
+        ]
+      }
+    ]
+  },
+  "analog": {
+    "dual_scale_prob": 0.35,
+    "secondary_units": [
+      "MPa",
+      "kPa",
+      "bar",
+      "psi",
+      "kgf/cm²"
+    ],
+    "color_band_prob": 0.35,
+    "label_tangent_prob": 0.2,
+    "band_inner_radius": 0.93,
+    "band_outer_radius": 0.985
+  },
+  "units": {
+    "MPa": 0.45,
+    "kPa": 0.15,
+    "bar": 0.2,
+    "psi": 0.1,
+    "kgf/cm²": 0.1
+  },
+  "splits": {
+    "train": 0.85,
+    "val": 0.1,
+    "ood": 0.05
+  },
+  "view_angle": {
+    "frontal": 0.2,
+    "small": 0.25,
+    "medium": 0.3,
+    "large": 0.25,
+    "small_range": [
+      5.0,
+      12.0
+    ],
+    "medium_range": [
+      12.0,
+      28.0
+    ],
+    "large_range": [
+      25.0,
+      45.0
+    ]
+  },
+  "review_cases": {
+    "2101": {
+      "name": "frontal",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": 0.0,
+      "camera_roll_deg": 0.0,
+      "readings": {
+        "temperature": 22.0,
+        "humidity": 55.0
+      },
+      "value_mm": 3.725,
+      "unit": "mm",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "2102": {
+      "name": "medium",
+      "view_bucket": "medium",
+      "view_angle_deg": 18.0,
+      "azimuth_deg": 35.0,
+      "camera_roll_deg": -4.0,
+      "readings": {
+        "temperature": -12.0,
+        "humidity": 72.0
+      },
+      "value_mm": -3.725,
+      "unit": "inch",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "2103": {
+      "name": "alternate_material",
+      "view_bucket": "small",
+      "view_angle_deg": 8.0,
+      "azimuth_deg": -30.0,
+      "camera_roll_deg": 5.0,
+      "readings": {
+        "temperature": 32.0,
+        "humidity": 28.0
+      },
+      "value_mm": 10.48,
+      "unit": "mm",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    },
+    "3001": {
+      "name": "sample",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": 20.0,
+      "camera_roll_deg": -4.0,
+      "readings": {
+        "temperature": -30.0,
+        "humidity": 0.0
+      },
+      "value_mm": 0,
+      "unit": "mm",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "3002": {
+      "name": "sample",
+      "view_bucket": "small",
+      "view_angle_deg": 9.5,
+      "azimuth_deg": 57.0,
+      "camera_roll_deg": -2.0,
+      "readings": {
+        "temperature": -22.0,
+        "humidity": 10.0
+      },
+      "value_mm": 3.725,
+      "unit": "inch",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "3003": {
+      "name": "sample",
+      "view_bucket": "medium",
+      "view_angle_deg": 23.0,
+      "azimuth_deg": -27.0,
+      "camera_roll_deg": 0.0,
+      "readings": {
+        "temperature": -12.0,
+        "humidity": 18.0
+      },
+      "value_mm": -3.725,
+      "unit": "mm",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    },
+    "3004": {
+      "name": "sample",
+      "view_bucket": "large",
+      "view_angle_deg": 32.0,
+      "azimuth_deg": 10.0,
+      "camera_roll_deg": 2.0,
+      "readings": {
+        "temperature": -5.0,
+        "humidity": 28.0
+      },
+      "value_mm": 10.48,
+      "unit": "inch",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "3005": {
+      "name": "sample",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": 47.0,
+      "camera_roll_deg": 4.0,
+      "readings": {
+        "temperature": 0.0,
+        "humidity": 35.0
+      },
+      "value_mm": -12.7,
+      "unit": "mm",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "3006": {
+      "name": "sample",
+      "view_bucket": "small",
+      "view_angle_deg": 11.0,
+      "azimuth_deg": -37.0,
+      "camera_roll_deg": -4.0,
+      "readings": {
+        "temperature": 4.0,
+        "humidity": 40.0
+      },
+      "value_mm": 12.7,
+      "unit": "inch",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    },
+    "3007": {
+      "name": "sample",
+      "view_bucket": "medium",
+      "view_angle_deg": 20.0,
+      "azimuth_deg": 0.0,
+      "camera_roll_deg": -2.0,
+      "readings": {
+        "temperature": 10.0,
+        "humidity": 48.0
+      },
+      "value_mm": 1.27,
+      "unit": "mm",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "3008": {
+      "name": "sample",
+      "view_bucket": "large",
+      "view_angle_deg": 33.5,
+      "azimuth_deg": 37.0,
+      "camera_roll_deg": 0.0,
+      "readings": {
+        "temperature": 16.0,
+        "humidity": 55.0
+      },
+      "value_mm": -5.08,
+      "unit": "inch",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "3009": {
+      "name": "sample",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": -47.0,
+      "camera_roll_deg": 2.0,
+      "readings": {
+        "temperature": 18.0,
+        "humidity": 60.0
+      },
+      "value_mm": 7.62,
+      "unit": "mm",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    },
+    "3010": {
+      "name": "sample",
+      "view_bucket": "small",
+      "view_angle_deg": 8.0,
+      "azimuth_deg": -10.0,
+      "camera_roll_deg": 4.0,
+      "readings": {
+        "temperature": 20.0,
+        "humidity": 66.0
+      },
+      "value_mm": 2.54,
+      "unit": "inch",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "3011": {
+      "name": "sample",
+      "view_bucket": "medium",
+      "view_angle_deg": 21.5,
+      "azimuth_deg": 27.0,
+      "camera_roll_deg": -4.0,
+      "readings": {
+        "temperature": 22.0,
+        "humidity": 72.0
+      },
+      "value_mm": -0.635,
+      "unit": "mm",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "3012": {
+      "name": "sample",
+      "view_bucket": "large",
+      "view_angle_deg": 35.0,
+      "azimuth_deg": -57.0,
+      "camera_roll_deg": -2.0,
+      "readings": {
+        "temperature": 24.0,
+        "humidity": 80.0
+      },
+      "value_mm": 11.43,
+      "unit": "inch",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    },
+    "3013": {
+      "name": "sample",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": -20.0,
+      "camera_roll_deg": 0.0,
+      "readings": {
+        "temperature": 26.0,
+        "humidity": 90.0
+      },
+      "value_mm": -10.16,
+      "unit": "mm",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "3014": {
+      "name": "sample",
+      "view_bucket": "small",
+      "view_angle_deg": 9.5,
+      "azimuth_deg": 17.0,
+      "camera_roll_deg": 2.0,
+      "readings": {
+        "temperature": 28.0,
+        "humidity": 100.0
+      },
+      "value_mm": 4.445,
+      "unit": "inch",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "3015": {
+      "name": "sample",
+      "view_bucket": "medium",
+      "view_angle_deg": 23.0,
+      "azimuth_deg": 54.0,
+      "camera_roll_deg": 4.0,
+      "readings": {
+        "temperature": 32.0,
+        "humidity": 22.0
+      },
+      "value_mm": 8.89,
+      "unit": "mm",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    },
+    "3016": {
+      "name": "sample",
+      "view_bucket": "large",
+      "view_angle_deg": 32.0,
+      "azimuth_deg": -30.0,
+      "camera_roll_deg": -4.0,
+      "readings": {
+        "temperature": 36.0,
+        "humidity": 52.0
+      },
+      "value_mm": -8.255,
+      "unit": "inch",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "3017": {
+      "name": "sample",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": 7.0,
+      "camera_roll_deg": -2.0,
+      "readings": {
+        "temperature": 40.0,
+        "humidity": 58.0
+      },
+      "value_mm": 5.715,
+      "unit": "mm",
+      "status": "normal",
+      "material": "sage",
+      "split": "val"
+    },
+    "3018": {
+      "name": "sample",
+      "view_bucket": "small",
+      "view_angle_deg": 11.0,
+      "azimuth_deg": 44.0,
+      "camera_roll_deg": 0.0,
+      "readings": {
+        "temperature": 44.0,
+        "humidity": 42.0
+      },
+      "value_mm": -1.905,
+      "unit": "inch",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "val"
+    },
+    "3019": {
+      "name": "alternate_material",
+      "view_bucket": "medium",
+      "view_angle_deg": 20.0,
+      "azimuth_deg": -40.0,
+      "camera_roll_deg": 2.0,
+      "readings": {
+        "temperature": 48.0,
+        "humidity": 76.0
+      },
+      "value_mm": 9.525,
+      "unit": "mm",
+      "status": "normal",
+      "material": "ivory",
+      "split": "ood"
+    },
+    "3020": {
+      "name": "alternate_material",
+      "view_bucket": "large",
+      "view_angle_deg": 33.5,
+      "azimuth_deg": -3.0,
+      "camera_roll_deg": 4.0,
+      "readings": {
+        "temperature": 50.0,
+        "humidity": 31.0
+      },
+      "value_mm": 6.35,
+      "unit": "inch",
+      "status": "normal",
+      "material": "sage",
+      "split": "ood"
+    }
+  },
+  "default_profile": "multi",
+  "profiles": {
+    "round_hygro": {
+      "mode": "thermo_hygrometer",
+      "output": "data/high-quality/round_hygro",
+      "start_seed": 3001,
+      "asset_library": "assets/generated",
+      "camera_fov_deg": [
+        42.0,
+        42.0
+      ],
+      "camera_roll_deg": [
+        0.0,
+        0.0
+      ],
+      "type_size_targets": {
+        "analog_pointer": [
+          0.6,
+          0.9
+        ],
+        "digital_display": [
+          0.65,
+          0.94
+        ]
+      },
+      "type_min_px": {
+        "analog_pointer": 300,
+        "digital_display": 300
+      }
+    },
+    "circular_hygro": {
+      "mode": "thermo_hygrometer",
+      "output": "data/high-quality/circular_hygro",
+      "start_seed": 3001,
+      "asset_library": "assets/generated",
+      "camera_fov_deg": [
+        42.0,
+        42.0
+      ],
+      "camera_roll_deg": [
+        0.0,
+        0.0
+      ],
+      "type_size_targets": {
+        "analog_pointer": [
+          0.6,
+          0.9
+        ],
+        "digital_display": [
+          0.65,
+          0.94
+        ]
+      },
+      "type_min_px": {
+        "analog_pointer": 300,
+        "digital_display": 300
+      }
+    },
+    "digital_indicator": {
+      "mode": "digital_indicator",
+      "output": "data/high-quality/digital_indicator",
+      "start_seed": 3001,
+      "asset_library": "assets/generated",
+      "camera_fov_deg": [
+        42.0,
+        42.0
+      ],
+      "camera_roll_deg": [
+        0.0,
+        0.0
+      ],
+      "type_size_targets": {
+        "analog_pointer": [
+          0.6,
+          0.9
+        ],
+        "digital_display": [
+          0.65,
+          0.94
+        ]
+      },
+      "type_min_px": {
+        "analog_pointer": 300,
+        "digital_display": 300
+      }
+    },
+    "digital_holdout": {
+      "mode": "digital_indicator",
+      "output": "data/high-quality/digital_holdout",
+      "start_seed": 3001,
+      "asset_library": "assets/generated",
+      "camera_fov_deg": [
+        42.0,
+        42.0
+      ],
+      "camera_roll_deg": [
+        0.0,
+        0.0
+      ],
+      "type_size_targets": {
+        "analog_pointer": [
+          0.6,
+          0.9
+        ],
+        "digital_display": [
+          0.65,
+          0.94
+        ]
+      },
+      "type_min_px": {
+        "analog_pointer": 300,
+        "digital_display": 300
+      }
+    },
+    "gauge": {
+      "mode": "gauge",
+      "output": "data/high-quality/gauge"
+    },
+    "digital": {
+      "mode": "digital",
+      "output": "data/high-quality/digital"
+    },
+    "thermo": {
+      "mode": "thermometer",
+      "output": "data/high-quality/thermo"
+    },
+    "multi": {
+      "mode": "multi",
+      "output": "data/high-quality/multi",
+      "type_size_targets": {
+        "analog_pointer": [
+          0.2,
+          0.6
+        ],
+        "digital_display": [
+          0.15,
+          0.6
+        ],
+        "liquid_column": [
+          0.25,
+          0.7
+        ]
+      },
+      "type_min_px": {
+        "analog_pointer": 160,
+        "digital_display": 90,
+        "liquid_column": 220
+      },
+      "min_gauge_gap_px": 10.0
+    }
+  }
+}
