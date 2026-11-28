@@ -1,140 +1,177 @@
-# gauge-dataset
+# multi-synth-g
 
-独立的可编辑仪表合成数据工程。Blender 模型、材质、字体和 HDR 位于 `assets/`；生成、标注、导出和校验代码位于 `gauge_dataset/`。本项目不导入 `gauge-reader`。
+基于 Blender 的可编辑仪表合成数据工程，用于生成单仪表与多仪表场景、规范化真值标注，以及目标检测、姿态估计、旋转框和文字识别等训练数据。项目只负责数据生成、导出、复核与校验，不包含仪表读数模型训练或推理。
 
-## 环境与生成
+当前 Python 导入包仍为 `gauge_dataset`；`pyproject.toml` 中的发行包元数据也仍使用 `gauge-dataset`，它们不等同于仓库名。
 
-宿主 Python 需要 3.10+ 和项目依赖，但不需要 `bpy`；`bpy` 只存在于 Blender 自带的 Python 中。
+## 主要特性
+
+- 支持压力表、万用表、液柱温度计、两类温湿度表和独立数显指示表。
+- 使用可编辑 `.blend` 模型、材质与字体，刻度、读数、指针、屏幕和液柱由代码驱动。
+- 单表型与多表型共用 `configs/generation.json`，支持种子、视角、布局、单位和光度退化配置。
+- 原始标注采用 `schema_version = 2`，直接保存通道真值和投影几何，不从渲染图像反推读数。
+- 生成后自动执行光度处理和生产 `validate`；另提供标注叠加图与多格式标签导出。
+
+## 环境依赖
+
+- Python 3.10 或更高版本；宿主依赖见 `requirements.txt`，也可读取 `pyproject.toml` 安装。
+- Blender。当前工程已在 Blender 4.5 LTS 上验证；渲染由 Blender 自带 Python 执行，宿主环境无需安装 `bpy`。
+- 可选 CUDA/OptiX 设备，具体可用性取决于本机 Blender 与显卡驱动。
+
+通用安装方式：
 
 ```bash
-conda create -n gauge-dataset python=3.10
-pip install -r requirements.txt
-
-python build_dataset.py --mode gauge --engine blender --count 2 --out data/smoke-gauge
-python main.py validate --dataset data/smoke-gauge
+python -m pip install -r requirements.txt
+# 需要以可编辑包形式安装时：
+python -m pip install -e .
 ```
 
-`python build_dataset.py` 是唯一推荐的完整生成入口，依次执行资产准备、Blender 无头渲染、光度退化和标注校验。安装项目后也可使用等价的 `gauge-dataset-build` 命令。`build_dataset.sh` 仅保留为转发包装，兼容已有自动化；可用 `PYTHON=/path/to/python bash build_dataset.sh ...` 显式选择宿主解释器。
+生成器依次接受 `--blender`、`SYNTH_BLENDER` 环境变量、PATH 中的 Blender，以及常见安装路径。本机可选路径如下，其他环境应替换为实际路径：
 
-支持 `gauge`、`digital`、`thermometer`、`multi`、`thermo_hygrometer` 和 `digital_indicator` 模式；省略 `--mode` 时使用旧的混合生成管线。后两种资产模式可用 `--template` 选择第二阶段的可编辑模板。
+```text
+Python:  D:/miniconda3/envs/gauge-reader/python.exe
+Blender: D:/Program Files/Blender Foundation/Blender 4.5/blender.exe
+```
 
-### Windows 本地 Blender
+## 快速开始
+
+先查看命令帮助，再生成两个小数据集：
 
 ```bash
-python build_dataset.py --mode gauge --engine blender --blender "C:\Program Files\Blender Foundation\Blender 4.1\blender.exe" --device cuda --count 2 --out data/smoke-gauge
+python main.py --help
+python main.py export-single --mode gauge --count 2 --out data/raw/synth-gauge
+python main.py export-multi --count 2 --out data/raw/synth-multi
 ```
 
-`--blender` 会自动选择本地 Blender，因此也可省略 `--engine blender`。需要 Blender 4.1+。`--engine auto` 按 WSLc、Docker、本地 Blender 的顺序探测；也可显式指定 `wslc`、`docker` 或 `blender`。Docker/WSLc 将项目目录挂载为 `/work`，因此输出目录必须位于项目内；本地 Blender 使用原生绝对路径，含空格的 Windows 路径无需额外转义。
+每条生成命令都会调用 Blender，写出图像和标注，执行光度处理，然后运行生产校验。常用参数：
 
-### 参数、默认值与续产
+| 参数 | 作用 |
+| --- | --- |
+| `--count` | 场景数量，默认取所选 profile 的 `count` |
+| `--start` | 起始种子，默认取所选 profile 的 `start_seed` |
+| `--out` | 输出目录；省略时使用该表型的正式输出路径 |
+| `--config` | 配置路径，默认 `configs/generation.json` |
+| `--blender` | 显式指定 Blender 可执行文件 |
+| `--device` | `auto`、`cpu`、`cuda` 或 `optix` |
+| `--no-validate` | 跳过自动校验；正式数据不建议使用 |
 
-公开生成参数仅包括：
+未指定 `--out` 时，结果写入 `data/high-quality/<表型>`。为避免覆盖正式结果，试验和验收应使用独立的 `--out` 目录。
 
-- `--mode`、`--template`：资产模式和模板；
-- `--config`：生成 JSON；未指定时，旧管线使用 `configs/synth.json`，资产模式使用 `configs/synth_assets.json`；
-- `--count`、`--start`：覆盖配置的 `count` 和 `start_seed`；
-- `--out`：覆盖配置的 `mode_outputs` 或 `output`；
-- `--engine`、`--blender`、`--device`：后端和 Cycles 设备；
-- `--variant`：压力表盘变体，默认 `main`；
-- `--no-validate`：跳过最终校验。
+### 单表型生成
 
-容器镜像和标注提交号通过 `SYNTH_IMAGE`、`SYNTH_GIT_COMMIT` 覆盖；后端默认值也可由 `SYNTH_ENGINE`、`SYNTH_BLENDER` 设置。Blender 内部 CLI 的 `--git-commit` 仍然兼容。
+```bash
+python main.py export-single --mode <表型> --count 20 --start 3001
+```
 
-输出包含 `images/*.jpg`、`annotations/*.json`、`manifest.jsonl`、`progress.json`、`stats.json`、`render.log` 和 `validation_report.json`。重复执行相同命令会复用当前结构版本且已完整写出的场景，从缺失种子继续，不会重渲染已完成场景。退化结果记录在标注中并保持幂等。渲染失败会返回非零状态并附带日志尾部；校验失败会指向 JSON 报告。
+支持的 `--mode`：
 
-## 当前标注结构
+| 表型 | 内容 |
+| --- | --- |
+| `round_hygro` | 圆形共轴双指针温湿度表 |
+| `circular_hygro` | 主温度盘嵌套湿度子盘 |
+| `digital_indicator` | 独立数显指示表 |
+| `digital_holdout` | 独立几何的数显留出模板，仅用于验证/OOD 划分 |
+| `gauge` | 指针式压力表 |
+| `digital` | 数显万用表 |
+| `thermo` | 液柱温度计 |
 
-原始标注采用 `schema_version = 2`，不保留旧 `gauges/arcs/pointers` 或 v1 兼容写出；旧原始数据需要重新生成：
+`thermometer` 仅作为 `thermo` 的兼容别名。`digital` 与 `digital_indicator` 使用不同模板，不能互换。
 
-- `instruments`：设备框、设备类别、读数方式、模板 ID／版本和视场；
-- `regions`：通道区域框、轮廓、区域单应矩阵及该区域的几何；
-- `channels`：测量量、规范单位、真值、主通道、区域／刻度／指示器引用；
-- `scales`：圆弧/直线几何、量程、分度、刻度、印字和颜色带；
+### 多表型生成
+
+```bash
+python main.py export-multi --count 20 --start 5401
+```
+
+`export-multi` 使用 `multi` profile，在同一场景中组合压力表、万用表和液柱温度计，并生成多仪表标注；它不会拆成多次单表型任务。
+
+本机未将 Blender 加入 PATH 时，可在命令末尾添加：
+
+```bash
+--blender "D:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
+```
+
+## 配置说明
+
+当前唯一生成配置为 `configs/generation.json`，不依赖 `build_dataset.sh` 或 `build_dataset.py`。
+
+- 顶层配置：共享图像尺寸、采样数、线程、种子、退化、视角、单位、划分比例和资产映射。
+- `profiles`：各表型的内部模式、输出目录、起始种子、资产库及相机/尺寸/布局覆盖项；所选 profile 与顶层配置合并。
+- `catalog` 与 `analog`：压力表量程、分度、双刻度、颜色带和印字方向。双刻度由同一物理映射换算，支持 MPa、kPa、bar、psi、kgf/cm²。
+- `digital`、`assets`：数显字符、单位、LCD/LED、屏幕及模型对象映射。
+- `review_cases`：指定种子的读数、材质、视角和数据划分案例。
+
+修改模型对象名或屏幕几何时，应同步修改配置或对应常量；资产对象约定详见 `assets/README.md`。
+
+## 目录结构
+
+```text
+multi-synth-g/
+├── assets/                 # Blender 模型、字体、HDR、生成模板与资产说明
+├── configs/generation.json # 唯一生成配置
+├── gauge_dataset/
+│   ├── host/               # 宿主侧生成、资产预处理、退化与复核
+│   ├── modeling/           # 可编辑第二阶段模板建模脚本
+│   ├── synth/              # Blender 场景、标注与生产校验
+│   ├── synth_assets/       # 当前资产合成管线及 Blender 入口
+│   ├── export.py           # YOLO、CRNN 与分类数据导出
+│   └── schema.py           # schema v2 及仪表结构校验
+├── data/                   # 已有生成数据、检查批次和校验报告
+├── docs/                   # 调研、参考图和后续记录
+├── references/             # 参考图像
+├── output/、outputs/       # 临时输出与可再生预处理缓存
+├── main.py                 # 统一命令入口
+├── pyproject.toml
+└── requirements.txt
+```
+
+## 标注、导出与生产校验
+
+生成目录通常包含 `images/`、`annotations/`、`render.log`、`progress.json` 和 `validation_report.json`。原始标注的核心结构为：
+
+- `instruments`：设备框、设备类别、读数方式、模板标识和视场。
+- `regions`：通道区域、轮廓、单应矩阵与区域几何。
+- `channels`：测量量、规范单位、真值及区域/刻度/指示器引用。
+- `scales`：圆弧或直线几何、量程、分度、刻度、印字和颜色带。
 - `indicators`：指针、数显屏幕或液柱。
 
-每个刻度都保存解析值，并通过 `tick_level` 与 `has_label` 区分层级和印字。双刻度压力表由同一指针对应两个通道；多区域温湿度表则由独立指针对应温度、湿度通道。校验器检查通道、区域、刻度和指示器引用是否一致。router 导出仍按读数方式分类，具体设备类别由原始标注的 `instrument_class` 和 `template_id` 区分。
-
-## 第二阶段模板与样张
-
-调研依据和冻结参数见 `docs/research/`。模板脚本位于 `gauge_dataset/modeling/`，生成的五套模型位于 `assets/generated/`：
-
-- `split_square_hygrometer`、`circular_subdial_hygrometer`、`vertical_dual_hygrometer`；
-- `digital_indicator` 和独立的 `digital_indicator_holdout`。后者只进入验证／OOD 划分，不用同模板不同种子冒充模板级留出。
-
-可用 Blender 直接重建模型，例如：
+对已有数据手动运行校验和叠加复核：
 
 ```bash
-blender -b -P gauge_dataset/modeling/thermo_hygrometer.py -- \
-  --template split_square_hygrometer --out assets/generated
-blender -b -P gauge_dataset/modeling/digital_indicator.py -- \
-  --template digital_indicator --out assets/generated
+python main.py validate --dataset data/high-quality/gauge
+python main.py review-overlay --dataset data/high-quality/gauge
 ```
 
-`configs/phase2_review.json` 固定了种子 2101～2103、读数、材质和正面／中等透视视角。每套模板生成三张样张：
+`validate` 检查 schema 版本、引用关系、几何、读数状态、图像存在性及图像尺寸，并写入 `validation_report.json`。`review-overlay` 另生成 `overlays/` 和 `contact_sheet.jpg`。
+
+导出全部适用标签格式：
 
 ```bash
-python build_dataset.py --mode thermo_hygrometer --template split_square_hygrometer \
-  --config configs/phase2_review.json --engine wslc --count 3 --start 2101 \
-  --out data/sample-review/split_square_hygrometer
-python build_dataset.py --mode digital_indicator --template digital_indicator \
-  --config configs/phase2_review.json --engine wslc --count 3 --start 2101 \
-  --out data/sample-review/digital_indicator
+python main.py export-labels \
+  --source data/high-quality/gauge \
+  --out data/export/gauge
 ```
 
-将其中的 `--template` 和 `--out` 换成其余模板 ID 即可。运行 `python main.py review-overlay --dataset data/sample-review/<template-id>` 可生成标注叠加图和三图联系表。样张认可前不使用远程主机，也不进行批量生成。
-
-## 压力表可编辑扩展
-
-`configs/synth.json` 的 `analog` 支持：
-
-- `dual_scale_prob` 与 `secondary_units`；
-- `color_band_prob`、颜色带半径；
-- `label_tangent_prob`；
-- 指针颜色与颜色带调色板。
-
-支持 MPa、kPa、bar、psi、kgf/cm²。主单位从 MPa 目录换算，双刻度通过同一物理映射生成，不随机拼接数值和单位。
-
-## 数显内容编辑
-
-数显文本由 `DigitalSpec` 和 `configs/synth_assets.json` 驱动，可修改数字、负数、小数、位数、LCD/LED 模式、单位与屏幕材质。资产对象映射和编辑方法见 `assets/README.md`。
-
-## 代码职责边界
-
-- `gauge_dataset/synth/`：程序化场景、相机、解析标注、进度与种子级断点；管线模块只在 Blender 内运行。
-- `gauge_dataset/synth_assets/`：六种模式与模板组合、可编辑资产实例，复用 `synth` 的标注和断点契约。
-- `gauge_dataset/modeling/`：第二阶段 `.blend` 模板建模，不承担数据集编排。
-- `gauge_dataset/host/`：Python 生成编排、后端命令、资产清理、退化与复核；OpenCV 仅在对应阶段延迟导入。
-- `gauge_dataset/schema.py`：唯一原始标注结构与语义校验；`export.py` 负责训练格式导出，两者均不依赖 Blender。
-
-## 标签导出
+导出器支持 `detect`、`pose`、`obb`、`text`、`router`、`screen`、`thermo_pose` 和 `crnn`，实际内容按仪表读数方式生成。数显 unit 与温度计 range 分类数据可分别导出：
 
 ```bash
-python main.py export-labels --source data/raw/synth-gauge --out data/export/gauge
-python main.py export-labels --source data/raw/synth-digital --out data/export/digital
-python main.py export-labels --source data/raw/synth-thermometer --out data/export/thermometer
-
 python main.py export-classify --task unit \
-  --source data/raw/synth-digital --out data/export/digital/unit
+  --source data/high-quality/digital --out data/export/digital/unit
 python main.py export-classify --task range \
-  --source data/raw/synth-thermometer --out data/export/thermometer/range
+  --source data/high-quality/thermo --out data/export/thermo/range
 ```
 
-数显 unit 分类训练和推理均使用整台仪表裁剪。CRNN 字符集保持旧字符前缀不变，仅追加新字符，完整写入 `charset.txt`。
+## 基本原理与限制
 
-OBB 导出保持 `scale/center/pointer` 三类。单区域压力表仍使用主刻度；多区域设备按区域分别生成裁剪、关键点和 OBB，文件名带区域标识。全部刻度和通道仍保留在原始标注中。
+生成器由配置和种子确定读数、材质、布局及相机参数，在 Blender 中实例化具名资产并计算投影几何，随后保存图像与真值，执行光度退化和结构校验。多区域温湿度表按独立通道保存温度与湿度；双刻度压力表由同一指针关联两个单位通道。
 
-## 测试
+- 方形左右式和矩形上下式温湿度模板不在当前生成范围内。
+- 原始标注仅接受 schema v2；旧 `gauges/arcs/pointers` 或 v1 数据需要重新生成，不提供旧格式兼容写出。
+- 压力表盘清理结果位于 `outputs/synth_assets/dial_texture/`，属于可再生缓存，缺失时会自动重建。
+- 生成成功不等于视觉质量验收完成；正式批次仍需检查校验报告、模型和抽检图像。
 
-```bash
-python -m unittest discover -s tests -v
-python build_dataset.py --help
-bash build_dataset.sh --help
-```
+## 许可与第三方资产
 
-构建入口和后端测试不需要 Blender，也不会批量渲染。图像退化、导出等测试需要 `requirements.txt` 中的依赖。
+`pyproject.toml` 声明项目许可为 MIT，但当前根目录未提供独立的 `LICENSE` 文件；正式发布前应补齐许可文本并确认版权主体。
 
-## 与读数工程交互
-
-在 `gauge-reader` 中设置 `GAUGE_DATASET_ROOT` 为本项目绝对路径，训练与评测通过显式文件路径消费结果。两个项目只通过数据文件交互。
-
-`migration_backup/` 保存拆分前的原始目录，供审查与回滚；它不是当前运行包的一部分。
+`assets/` 含第三方或外部来源的模型、字体、HDR 与参考材料，当前未附完整第三方许可清单。这些材料不当然适用项目代码许可；复制、再分发或商用前应逐项核查授权，并保留原许可与署名文件。
