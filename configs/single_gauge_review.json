@@ -1,0 +1,30 @@
+{
+  "output": "data/quality-review/single-phenotypes/pointer_gauge",
+  "mode": "gauge",
+  "mode_outputs": {
+    "gauge": "data/quality-review/single-phenotypes/pointer_gauge"
+  },
+  "n_gauges": {"1": 1.0},
+  "force_n_gauges": 1,
+  "asset_library": "assets/blender_project",
+  "mode_layouts": {
+    "gauge": {"xy": [0.0, 0.0], "roll": [-8.0, 8.0], "jitter": 0.06}
+  },
+  "source_mix": {
+    "analog_pointer": {"procedural": 1.0}
+  },
+  "count": 3,
+  "start_seed": 7101,
+  "width": 960,
+  "height": 960,
+  "samples": 32,
+  "degradation": {
+    "blur": 0.10,
+    "motion_blur": 0.05,
+    "noise": 0.12,
+    "jpeg": 0.20,
+    "exposure": 0.20,
+    "glare": 0.10,
+    "vignette": 0.10
+  }
+}

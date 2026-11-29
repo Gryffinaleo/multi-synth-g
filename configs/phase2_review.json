@@ -1,0 +1,154 @@
+{
+  "output": "data/sample-review",
+  "mode": "thermo_hygrometer",
+  "mode_outputs": {
+    "thermo_hygrometer": "data/sample-review/thermo_hygrometer",
+    "digital_indicator": "data/sample-review/digital_indicator"
+  },
+  "count": 3,
+  "start_seed": 2101,
+  "composition_version": 3,
+  "asset_root": "assets",
+  "asset_library": "assets/generated",
+  "width": 960,
+  "height": 960,
+  "samples": 32,
+  "threads": 4,
+  "screen_px": [768, 384],
+  "camera_fov_deg": [42.0, 42.0],
+  "camera_roll_deg": [0.0, 0.0],
+  "max_instance_view_angle": 55.0,
+  "wall_prob": 0.0,
+  "wall_texture_prob": 0.0,
+  "prop_prob": 0.0,
+  "negative_prob": 0.0,
+  "type_size_targets": {
+    "analog_pointer": [0.45, 0.92],
+    "digital_display": [0.45, 0.94]
+  },
+  "type_min_px": {
+    "analog_pointer": 300,
+    "digital_display": 300
+  },
+  "mode_layouts": {
+    "thermo_hygrometer": {"xy": [0.0, 0.0], "roll": [0.0, 0.0], "jitter": 0.0},
+    "digital_indicator": {"xy": [0.0, 0.0], "roll": [0.0, 0.0], "jitter": 0.0}
+  },
+  "source_mix": {
+    "analog_pointer": {
+      "procedural": 0.0,
+      "split_square_hygrometer": 1.0,
+      "circular_subdial_hygrometer": 1.0,
+      "vertical_dual_hygrometer": 1.0
+    },
+    "digital_display": {
+      "asset_klein": 0.0,
+      "digital_indicator": 1.0,
+      "digital_indicator_holdout": 1.0
+    }
+  },
+  "digital": {
+    "unit_font": "arial.ttf"
+  },
+  "assets": {
+    "thermo_hygrometer": {
+      "split_square_hygrometer": {
+        "blend": "split_square_hygrometer/template.blend",
+        "collection": "MODEL_split_square_hygrometer",
+        "front_axis": [0.0, 0.0, 1.0],
+        "up_axis": [0.0, 1.0, 0.0],
+        "target_axis": "width",
+        "target_size": 3.0
+      },
+      "circular_subdial_hygrometer": {
+        "blend": "circular_subdial_hygrometer/template.blend",
+        "collection": "MODEL_circular_subdial_hygrometer",
+        "front_axis": [0.0, 0.0, 1.0],
+        "up_axis": [0.0, 1.0, 0.0],
+        "target_axis": "width",
+        "target_size": 3.0
+      },
+      "vertical_dual_hygrometer": {
+        "blend": "vertical_dual_hygrometer/template.blend",
+        "collection": "MODEL_vertical_dual_hygrometer",
+        "front_axis": [0.0, 0.0, 1.0],
+        "up_axis": [0.0, 1.0, 0.0],
+        "target_axis": "height",
+        "target_size": 3.0
+      }
+    },
+    "digital_indicator": {
+      "digital_indicator": {
+        "blend": "digital_indicator/template.blend",
+        "collection": "MODEL_digital_indicator",
+        "front_axis": [0.0, 0.0, 1.0],
+        "up_axis": [0.0, 1.0, 0.0],
+        "target_axis": "height",
+        "target_size": 3.0,
+        "screen": {"glass_object": "SCREEN_GLASS", "inset": 0.01, "depth_offset": 0.002}
+      },
+      "digital_indicator_holdout": {
+        "blend": "digital_indicator_holdout/template.blend",
+        "collection": "MODEL_digital_indicator_holdout",
+        "front_axis": [0.0, 0.0, 1.0],
+        "up_axis": [0.0, 1.0, 0.0],
+        "target_axis": "height",
+        "target_size": 3.0,
+        "screen": {"glass_object": "SCREEN_GLASS", "inset": 0.01, "depth_offset": 0.002}
+      }
+    }
+  },
+  "degradation": {
+    "blur": 0.0,
+    "motion_blur": 0.0,
+    "noise": 0.0,
+    "jpeg": 0.0,
+    "exposure": 0.0,
+    "glare": 0.0,
+    "shadow": 0.0,
+    "color_cast": 0.0,
+    "vignette": 0.0
+  },
+  "jpeg_quality_range": [85, 95],
+  "review_cases": {
+    "2101": {
+      "name": "frontal",
+      "view_bucket": "frontal",
+      "view_angle_deg": 0.0,
+      "azimuth_deg": 0.0,
+      "camera_roll_deg": 0.0,
+      "readings": {"temperature": 22.0, "humidity": 55.0},
+      "value_mm": 3.725,
+      "unit": "mm",
+      "status": "normal",
+      "material": "ivory",
+      "split": "train"
+    },
+    "2102": {
+      "name": "medium",
+      "view_bucket": "medium",
+      "view_angle_deg": 18.0,
+      "azimuth_deg": 35.0,
+      "camera_roll_deg": -4.0,
+      "readings": {"temperature": -12.0, "humidity": 72.0},
+      "value_mm": -3.725,
+      "unit": "inch",
+      "status": "normal",
+      "material": "sage",
+      "split": "train"
+    },
+    "2103": {
+      "name": "alternate_material",
+      "view_bucket": "small",
+      "view_angle_deg": 8.0,
+      "azimuth_deg": -30.0,
+      "camera_roll_deg": 5.0,
+      "readings": {"temperature": 32.0, "humidity": 28.0},
+      "value_mm": 10.48,
+      "unit": "mm",
+      "status": "normal",
+      "material": "charcoal",
+      "split": "train"
+    }
+  }
+}
