@@ -16,9 +16,9 @@ from gauge_dataset.synth import meshkit
 from gauge_dataset.synth.constants import GEN_PREFIX
 from gauge_dataset.synth.gauge_types import DIGITAL, MERCURY
 from gauge_dataset.synth.scene import link
-from gauge_dataset.synth_assets import screen
-from gauge_dataset.synth_assets.assetlib import instantiate
-from gauge_dataset.synth_assets.scale import ScaleGeometry, build_scale
+from gauge_dataset.synth.assets import screen
+from gauge_dataset.synth.assets.assetlib import instantiate
+from gauge_dataset.synth.assets.scale import ScaleGeometry, build_scale
 
 SCREEN_MARGIN_Z = 0.0002
 COLUMN_RADIUS = 0.034

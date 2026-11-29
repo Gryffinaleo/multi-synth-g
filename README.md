@@ -38,7 +38,7 @@ python main.py export-multi --count 2 --out data/raw/synth-multi
 | `--out` | 输出目录，默认使用该表型的正式输出路径 |
 | `--config` | 配置路径，默认 `configs/generation.json` |
 | `--blender` | 显式指定 Blender 可执行文件 |
-| `--device` | Cycles 设备：`auto`、`cpu`、`cuda` 或 `optix` |
+| `--device` | Cycles 设备：`auto`、`cpu`、`cuda`、`optix` 或 `oneapi`（oneAPI） |
 | `--variant` | 压力表盘变体：`main` 或 `decimal` |
 | `--no-validate` | 跳过自动校验，正式数据不建议使用 |
 
@@ -129,13 +129,11 @@ multi-synth-g/
 ├── gauge_dataset/
 │   ├── host/               # 宿主侧生成、光度处理与复核
 │   ├── modeling/           # 可编辑模板建模脚本
-│   ├── synth/              # 场景标注结构与生产校验
-│   ├── synth_assets/       # 资产合成管线及 Blender 入口
+│   ├── synth/              # 统一生成管线、资产实现、Blender 入口与生产校验
 │   ├── export.py           # YOLO、CRNN 与分类数据导出
 │   └── schema.py           # schema v2 及仪表结构校验
 ├── data/                   # 生成数据、检查批次和校验报告
 ├── docs/                   # 调研、参考图和后续记录
-├── references/             # 参考图像
 ├── main.py                 # 统一命令入口
 ├── pyproject.toml
 └── requirements.txt
@@ -149,4 +147,4 @@ multi-synth-g/
 
 项目代码采用 [MIT License](LICENSE)，版权主体为 `multi-synth-g contributors`。
 
-`assets/` 与 `references/` 中的第三方或外部来源模型、字体、HDR、贴图和参考图不当然适用 MIT；当前未附完整第三方许可清单。复制、再分发或商用前应逐项核查授权，并保留原许可与署名文件。项目自建的参数化模型源码适用 MIT，但生成资产中如含第三方内容，仍须遵循对应第三方许可。
+`assets/` 中的第三方或外部来源模型、字体、HDR、贴图和参考图不当然适用 MIT；当前未附完整第三方许可清单。复制、再分发或商用前应逐项核查授权，并保留原许可与署名文件。项目自建的参数化模型源码适用 MIT，但生成资产中如含第三方内容，仍须遵循对应第三方许可。

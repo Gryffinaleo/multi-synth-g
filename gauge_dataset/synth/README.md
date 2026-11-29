@@ -5,8 +5,8 @@ Blender 解析标注生成器，直接输出 `instruments/channels/scales/indica
 | `reading_method` | 实现 | 读数锚点 |
 |---|---|---|
 | `analog_pointer` | `instances.py`、`dial.py`、`style.py` | 表盘单应、指针端点、主/次刻度 |
-| `digital_display` | `gauges/digital.py` 或 `synth_assets` | 屏幕四角、字符框、显示文本 |
-| `liquid_column` | `gauges/mercury.py` 或 `synth_assets` | 液柱顶端、线性刻度端点 |
+| `digital_display` | `gauges/digital.py` 或 `assets/` | 屏幕四角、字符框、显示文本 |
+| `liquid_column` | `gauges/mercury.py` 或 `assets/` | 液柱顶端、线性刻度端点 |
 
 唯一生成入口：
 
@@ -14,6 +14,8 @@ Blender 解析标注生成器，直接输出 `instruments/channels/scales/indica
 python main.py export-single --mode gauge --count 200
 python main.py export-multi --count 200
 ```
+
+`pipeline.py` 是唯一的批量生成循环，`config.py` 统一加载 mode、profile 和模板覆盖；`procedural.py` 提供程序化仪表，`assets/` 提供可编辑资产实现。内部 CLI 为 `gauge_dataset.synth.cli`，唯一 Blender `-P` 入口为 `gauge_dataset/synth/_blender_entry.py`。设备参数支持 `auto`、`cpu`、`cuda`、`optix` 和 `oneapi`，日志同时记录请求设备与实际选中设备。
 
 输出为 `images/*.jpg`、`annotations/*.json`、`manifest.jsonl`、`progress.json` 和 `stats.json`。断点续跑只接受当前结构版本，旧标注不会被误判为完整结果。
 

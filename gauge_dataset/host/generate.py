@@ -5,18 +5,18 @@ import argparse
 import json
 import os
 import shutil
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
 from gauge_dataset.host.degrade import degrade_dataset
 from gauge_dataset.host.lfs import ensure_lfs_assets
+from gauge_dataset.host.render import run_render
 from gauge_dataset.synth import validate
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_BASE_SCENE = ROOT / "assets" / "generated" / "gauge" / "template.blend"
-BLENDER_ENTRY = ROOT / "gauge_dataset" / "synth_assets" / "_blender_entry.py"
+BLENDER_ENTRY = ROOT / "gauge_dataset" / "synth" / "_blender_entry.py"
 
 
 @dataclass(frozen=True)
@@ -66,7 +66,13 @@ def _add_generation_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--out", default=None, help="output directory (default: phenotype-specific production path)")
     parser.add_argument("--config", default=None, help="unified generation JSON (default: configs/generation.json)")
     parser.add_argument("--blender", default=None, help="Blender executable (default: SYNTH_BLENDER, PATH, or installed Blender)")
-    parser.add_argument("--device", choices=("auto", "cpu", "cuda", "optix"), default=None, help="Cycles render device")
+    parser.add_argument(
+        "--device",
+        type=str.lower,
+        choices=("auto", "cpu", "cuda", "optix", "oneapi"),
+        default=None,
+        help="Cycles render device (oneAPI uses the name oneapi)",
+    )
     parser.add_argument("--variant", choices=("main", "decimal"), default="main", help="pressure-dial variant")
     parser.add_argument("--no-validate", action="store_true", help="skip production annotation validation")
 
@@ -118,11 +124,10 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
     progress_path = output / "progress.json"
     progress_path.unlink(missing_ok=True)
     print(f"[main] rendering; log={log_path}")
-    with log_path.open("w", encoding="utf-8") as log:
-        result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=False)
-    if result.returncode:
+    result = run_render(command, ROOT, log_path, progress_path, count)
+    if result:
         _print_log_tail(log_path)
-        raise RuntimeError(f"Blender render failed with exit code {result.returncode}; see {log_path}")
+        raise RuntimeError(f"Blender render failed with exit code {result}; see {log_path}")
     _check_generated(output, start, count)
 
     print("[main] applying photometric processing")

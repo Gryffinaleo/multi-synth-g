@@ -1,4 +1,4 @@
-"""Scene composition for the four generation modes.
+"""Scene composition for single-instrument and multi-instrument modes.
 
 The mode controls which gauge types appear in one scene, never how a gauge is
 built. That separation keeps camera placement, annotation and photometric
