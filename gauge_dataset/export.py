@@ -77,7 +77,7 @@ def add_export_labels_parser(sub: argparse._SubParsersAction) -> None:
     export_parser = sub.add_parser(
         "export-labels", help="Export every synthetic-label format (YOLO and CRNN)"
     )
-    export_parser.add_argument("--source", default="data/raw/synth", help="generated dataset directory")
+    export_parser.add_argument("--source", default="dataset/raw/synth", help="generated dataset directory")
     export_parser.add_argument(
         "--out",
         default=str(EXPORT_ROOT),
@@ -740,7 +740,7 @@ def _export_crnn(scenes: list[dict], out: Path, height: int, width: int) -> dict
     return counts
 
 
-def export_labels(source: str | Path = "data/raw/synth",
+def export_labels(source: str | Path = "dataset/raw/synth",
                   out_root: str | Path = EXPORT_ROOT, crop_margin: float = 0.02,
                   full_frame: bool = False, limit: int | None = None,
                   crnn_height: int = 32, crnn_width: int = 128,

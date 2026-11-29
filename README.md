@@ -25,8 +25,8 @@ python -m pip install -e .
 
 ```bash
 python main.py --help
-python main.py export-single --mode gauge --count 2 --out data/raw/synth-gauge
-python main.py export-multi --count 2 --out data/raw/synth-multi
+python main.py export-single --mode gauge --count 2 --out dataset/raw/synth-gauge
+python main.py export-multi --count 2 --out dataset/raw/synth-multi
 ```
 
 每条生成命令都会调用 Blender，写出图像和原始标注，执行光度处理，然后运行生产 `validate`。常用参数如下：
@@ -47,7 +47,7 @@ python main.py export-multi --count 2 --out data/raw/synth-multi
 ## 单表型生成
 
 ```bash
-python main.py export-single --mode <表型> --count 20 --start 3001
+python main.py export-single --mode <表型> --count 20 --start 3001 --device cpu/cuda/optix/oneapi
 ```
 
 支持的 `--mode`：
@@ -97,8 +97,8 @@ python main.py export-multi --count 20 --start 5401
 生成目录通常包含 `images/`、`annotations/`、`render.log`、`progress.json` 和 `validation_report.json`。对已有数据手动运行生产校验和叠加复核：
 
 ```bash
-python main.py validate --dataset data/raw/synth-gauge
-python main.py review-overlay --dataset data/raw/synth-gauge
+python main.py validate --dataset dataset/raw/synth-gauge
+python main.py review-overlay --dataset dataset/raw/synth-gauge
 ```
 
 `validate` 检查 schema 版本、引用关系、几何、读数状态、图像存在性和图像尺寸，并写入 `validation_report.json`。`review-overlay` 生成 `overlays/` 和 `contact_sheet.jpg`，用于人工检查通道真值与投影位置。
@@ -106,18 +106,14 @@ python main.py review-overlay --dataset data/raw/synth-gauge
 导出全部适用标签格式：
 
 ```bash
-python main.py export-labels \
-  --source data/raw/synth-gauge \
-  --out data/export/gauge
+python main.py export-labels --source dataset/raw/synth-gauge --out data/export/gauge
 ```
 
 导出器支持 `detect`、`pose`、`obb`、`text`、`router`、`screen`、`thermo_pose` 和 `crnn`，实际内容按仪表读数方式生成。数显 unit 与温度计 range 分类数据可分别导出：
 
 ```bash
-python main.py export-classify --task unit \
-  --source data/high-quality/digital --out data/export/digital/unit
-python main.py export-classify --task range \
-  --source data/high-quality/thermo --out data/export/thermo/range
+python main.py export-classify --task unit --source data/high-quality/digital --out data/export/digital/unit
+python main.py export-classify --task range --source data/high-quality/thermo --out data/export/thermo/range
 ```
 
 ## 目录

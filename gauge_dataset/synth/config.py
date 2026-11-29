@@ -29,7 +29,7 @@ MODE_TYPE_COUNTS = {mode: {kind: 1 for kind in MODE_TYPES[mode]} for mode in MOD
 
 DEFAULTS: dict = {
     "asset_root": "assets",
-    "output": "data/raw/synth",
+    "output": "dataset/raw/synth",
     "device": "auto",
     "width": 1280,
     "height": 720,

@@ -22,7 +22,7 @@ python main.py export-multi --count 200
 宿主校验：
 
 ```bash
-python main.py validate --dataset data/raw/synth-multi
+python main.py validate --dataset dataset/raw/synth-multi
 ```
 
 生成模块可以引用 `bpy`，但 `gauge_dataset.schema`、导出器和校验器均可在普通宿主 Python 中运行。

@@ -16,7 +16,7 @@ def build_parser() -> argparse.ArgumentParser:
     degrade.add_parser(sub)
     review.add_parser(sub)
     check = sub.add_parser("validate", help="Validate canonical synthetic annotations")
-    check.add_argument("--dataset", default="data/raw/synth")
+    check.add_argument("--dataset", default="dataset/raw/synth")
     check.add_argument("--annotations", default=None)
     check.add_argument("--report", default=None)
     check.set_defaults(func=_run_validation)
