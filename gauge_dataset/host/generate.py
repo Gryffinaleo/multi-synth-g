@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gauge_dataset.host.degrade import degrade_dataset
+from gauge_dataset.host.lfs import ensure_lfs_assets
 from gauge_dataset.synth import validate
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -93,6 +94,9 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
     for path in (config, base_scene, BLENDER_ENTRY):
         if not path.is_file():
             raise FileNotFoundError(path)
+    asset_paths = [base_scene]
+    asset_paths.extend(path for path in (ROOT / "assets").rglob("*") if path.is_file())
+    ensure_lfs_assets(asset_paths)
     output.mkdir(parents=True, exist_ok=True)
 
     print(f"[main] mode={public_mode} profile={profile} internal_mode={mode.internal_mode} template={mode.template or 'auto'}")
