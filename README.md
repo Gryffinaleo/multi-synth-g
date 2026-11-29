@@ -1,152 +1,109 @@
-# multi-synth-g
+# Multi-SynthG
 
-`multi-synth-g` 是基于 Blender 的仪表合成数据工程，负责可编辑仪表模型、单表型与多表型场景生成、规范化真值标注、标签导出、叠加复核和生产校验。模型训练、读数推理与评测不属于本项目。
+使用 Blender 无头模式生成单表型和多表型仪表合成数据，并提供数据验证与训练标签导出。所有操作统一通过 `python main.py` 完成。
 
-仓库名是 `multi-synth-g`；Python 导入包仍为 `gauge_dataset`，`pyproject.toml` 中的发行包元数据仍使用 `gauge-dataset`，三者用途不同。
+## 环境准备
 
-## 环境
-
-- Python 3.10 或更高版本，宿主依赖见 `requirements.txt`。
-- Blender；当前工程已在 Blender 4.5 LTS 上验证。渲染由 Blender 自带 Python 执行，宿主环境无需安装 `bpy`。
-- 可选 CUDA/OptiX 设备，可用性取决于本机 Blender 和显卡驱动。
-
-安装宿主依赖；需要以包形式开发时，再执行可编辑安装：
+需要 Python 3.10+ 和 Blender 4.5 LTS。安装依赖并拉取 Git LFS 资产：
 
 ```bash
 python -m pip install -r requirements.txt
-python -m pip install -e .
+git lfs install
+git lfs pull
 ```
 
-生成器按 `--blender`、`SYNTH_BLENDER` 环境变量、PATH 和常见安装路径的顺序查找 Blender。找不到时，应通过 `--blender` 或 `SYNTH_BLENDER` 指向实际可执行文件。
+生成器会自动查找 Blender；也可通过 `--blender` 指定可执行文件，例如：
 
-## 快速开始
+```bash
+python main.py export-single --mode gauge --blender "C:\Program Files\Blender Foundation\Blender 4.5\blender.exe" --count 2 --out data/raw/gauge
+```
 
-先查看命令帮助，再各生成两个单表型和多表型场景：
+## 生成、验证与标签导出
+
+以下命令均在项目根目录执行，每个示例生成 2 个场景。可调整 `--count` 和 `--start` 控制数量与起始种子。生成后默认会自动验证，随后可用 `validate` 独立复验，再用 `export-labels` 导出标签。
+
+### 压力表
+
+```bash
+python main.py export-single --mode gauge --count 2 --out data/raw/gauge
+python main.py validate --dataset data/raw/gauge
+python main.py export-labels --source data/raw/gauge --out data/export/gauge
+```
+
+### 数显万用表
+
+```bash
+python main.py export-single --mode digital --count 2 --out data/raw/digital
+python main.py validate --dataset data/raw/digital
+python main.py export-labels --source data/raw/digital --out data/export/digital
+```
+
+### 液柱温度计
+
+```bash
+python main.py export-single --mode thermo --count 2 --out data/raw/thermo
+python main.py validate --dataset data/raw/thermo
+python main.py export-labels --source data/raw/thermo --out data/export/thermo
+```
+
+`thermometer` 可作为 `thermo` 的兼容别名。
+
+### 圆形共轴温湿度表
+
+```bash
+python main.py export-single --mode round_hygro --count 2 --out data/raw/round-hygro
+python main.py validate --dataset data/raw/round-hygro
+python main.py export-labels --source data/raw/round-hygro --out data/export/round-hygro
+```
+
+### 圆形子盘温湿度表
+
+```bash
+python main.py export-single --mode circular_hygro --count 2 --out data/raw/circular-hygro
+python main.py validate --dataset data/raw/circular-hygro
+python main.py export-labels --source data/raw/circular-hygro --out data/export/circular-hygro
+```
+
+### 数字指示仪
+
+```bash
+python main.py export-single --mode digital_indicator --count 2 --out data/raw/digital-indicator
+python main.py validate --dataset data/raw/digital-indicator
+python main.py export-labels --source data/raw/digital-indicator --out data/export/digital-indicator
+```
+
+用于验证或 OOD 划分的独立数显留出模板：
+
+```bash
+python main.py export-single --mode digital_holdout --count 2 --out data/raw/digital-holdout
+python main.py validate --dataset data/raw/digital-holdout
+python main.py export-labels --source data/raw/digital-holdout --out data/export/digital-holdout
+```
+
+### 多表型
+
+```bash
+python main.py export-multi --count 2 --out data/raw/multi
+python main.py validate --dataset data/raw/multi
+python main.py export-labels --source data/raw/multi --out data/export/multi
+```
+
+## 输出
+
+原始数据写入 `--out` 目录，主要包括 `images/`、`annotations/` 和 `validation_report.json`。验证失败时命令返回非零状态。
+
+标签写入 `export-labels` 指定的目录。导出器会生成当前表型适用的 YOLO 检测、关键点、旋转框、文本、路由、屏幕、温度计关键点及 CRNN 标签。
+
+## 命令帮助
 
 ```bash
 python main.py --help
-python main.py export-single --mode gauge --count 2 --out data/raw/synth-gauge
-python main.py export-multi --count 2 --out data/raw/synth-multi
+python main.py export-single --help
+python main.py export-multi --help
+python main.py validate --help
+python main.py export-labels --help
 ```
 
-每条生成命令都会调用 Blender，写出图像和原始标注，执行光度处理，然后运行生产 `validate`。常用参数如下：
+## 许可
 
-| 参数 | 作用 |
-| --- | --- |
-| `--count` | 场景数量，默认取所选 profile 的 `count` |
-| `--start` | 起始种子，默认取所选 profile 的 `start_seed` |
-| `--out` | 输出目录，默认使用该表型的正式输出路径 |
-| `--config` | 配置路径，默认 `configs/generation.json` |
-| `--blender` | 显式指定 Blender 可执行文件 |
-| `--device` | Cycles 设备：`auto`、`cpu`、`cuda` 或 `optix` |
-| `--variant` | 压力表盘变体：`main` 或 `decimal` |
-| `--no-validate` | 跳过自动校验，正式数据不建议使用 |
-
-试验和验收应使用独立的 `--out` 目录，避免写入正式结果。
-
-## 单表型生成
-
-```bash
-python main.py export-single --mode <表型> --count 20 --start 3001
-```
-
-支持的 `--mode`：
-
-| 表型 | 内容 |
-| --- | --- |
-| `round_hygro` | 圆形共轴双指针温湿度表 |
-| `circular_hygro` | 主温度盘嵌套湿度子盘 |
-| `digital_indicator` | 独立数显指示表 |
-| `digital_holdout` | 独立几何的数显留出模板，用于验证/OOD 划分 |
-| `gauge` | 指针式压力表 |
-| `digital` | 数显万用表 |
-| `thermo` | 液柱温度计 |
-
-`thermometer` 是 `thermo` 的兼容别名，输出仍归入 `thermo`。`digital` 与 `digital_indicator` 使用不同模板，不能互换。未指定 `--out` 时，结果写入 `data/high-quality/<表型>`。
-
-## 多表型生成
-
-```bash
-python main.py export-multi --count 20 --start 5401
-```
-
-`export-multi` 使用 `multi` profile，从压力表、万用表和液柱温度计中抽取不重复类型并随机构图，不会拆成多次单表型任务。当前 `multi_n_gauges` 配置为每场 2 台，因此不保证三种仪表同时出现；默认输出为 `data/high-quality/multi`。
-
-## 配置
-
-唯一生成配置是 `configs/generation.json`。所选 profile 与顶层配置合并后驱动生成。
-
-- 顶层配置：图像尺寸、采样数、线程、种子、光度退化、视角、单位、划分比例和资产映射；`base_scene` 指向项目自建的可编辑压力表基础场景。
-- `profiles`：各表型的内部模式、输出目录、起始种子、资产库及相机、尺寸和布局覆盖项。
-- `catalog`、`analog`：压力表量程、分度、双刻度、颜色带和印字方向。双刻度由同一物理映射换算，支持 MPa、kPa、bar、psi、kgf/cm²。
-- `digital`、`assets`：数显字符、单位、LCD/LED、屏幕及模型对象映射。
-- `review_cases`：指定种子的读数、材质、视角和数据划分案例。
-
-修改模型对象名、模板集合或屏幕几何时，应同步修改配置或对应常量；资产对象约定详见 `assets/README.md`。
-
-## 标注、导出与校验
-
-原始标注仅使用 `schema_version = 2`，真值和投影几何在场景生成时计算，不从渲染图像反推。核心结构包括：
-
-- `instruments`：设备框、设备类别、读数方式、模板标识和视场。
-- `regions`：通道区域、轮廓、单应矩阵与区域几何。
-- `channels`：测量量、规范单位、真值及区域、刻度、指示器引用。
-- `scales`：圆弧或直线几何、量程、分度、刻度、印字和颜色带。
-- `indicators`：指针、数显屏幕或液柱。
-
-生成目录通常包含 `images/`、`annotations/`、`render.log`、`progress.json` 和 `validation_report.json`。对已有数据手动运行生产校验和叠加复核：
-
-```bash
-python main.py validate --dataset data/raw/synth-gauge
-python main.py review-overlay --dataset data/raw/synth-gauge
-```
-
-`validate` 检查 schema 版本、引用关系、几何、读数状态、图像存在性和图像尺寸，并写入 `validation_report.json`。`review-overlay` 生成 `overlays/` 和 `contact_sheet.jpg`，用于人工检查通道真值与投影位置。
-
-导出全部适用标签格式：
-
-```bash
-python main.py export-labels \
-  --source data/raw/synth-gauge \
-  --out data/export/gauge
-```
-
-导出器支持 `detect`、`pose`、`obb`、`text`、`router`、`screen`、`thermo_pose` 和 `crnn`，实际内容按仪表读数方式生成。数显 unit 与温度计 range 分类数据可分别导出：
-
-```bash
-python main.py export-classify --task unit \
-  --source data/high-quality/digital --out data/export/digital/unit
-python main.py export-classify --task range \
-  --source data/high-quality/thermo --out data/export/thermo/range
-```
-
-## 目录
-
-```text
-multi-synth-g/
-├── assets/                 # Blender 模型、字体、HDR、生成模板与资产说明
-├── configs/generation.json # 唯一生成配置
-├── gauge_dataset/
-│   ├── host/               # 宿主侧生成、光度处理与复核
-│   ├── modeling/           # 可编辑模板建模脚本
-│   ├── synth/              # 场景标注结构与生产校验
-│   ├── synth_assets/       # 资产合成管线及 Blender 入口
-│   ├── export.py           # YOLO、CRNN 与分类数据导出
-│   └── schema.py           # schema v2 及仪表结构校验
-├── data/                   # 生成数据、检查批次和校验报告
-├── docs/                   # 调研、参考图和后续记录
-├── references/             # 参考图像
-├── main.py                 # 统一命令入口
-├── pyproject.toml
-└── requirements.txt
-```
-
-生成数据、导出结果和复核图像不应作为源码提交。正式批次除通过结构校验外，仍需抽检图像和模型效果。
-
-当前范围不包含方形左右式或矩形上下式温湿度模板。旧 `gauges/arcs/pointers` 或 v1 原始标注需要重新生成，项目不提供旧格式兼容写出。
-
-## 许可与第三方资产
-
-项目代码采用 [MIT License](LICENSE)，版权主体为 `multi-synth-g contributors`。
-
-`assets/` 与 `references/` 中的第三方或外部来源模型、字体、HDR、贴图和参考图不当然适用 MIT；当前未附完整第三方许可清单。复制、再分发或商用前应逐项核查授权，并保留原许可与署名文件。项目自建的参数化模型源码适用 MIT，但生成资产中如含第三方内容，仍须遵循对应第三方许可。
+项目代码采用 [MIT License](LICENSE)。第三方模型、字体、HDR、贴图和参考图的许可需单独核查。
