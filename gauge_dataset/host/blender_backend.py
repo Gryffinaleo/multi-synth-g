@@ -8,6 +8,7 @@ from pathlib import Path, PurePath, PurePosixPath
 
 
 CONTAINER_ROOT = PurePosixPath("/workspace/multi-synth-g")
+DEFAULT_CONTAINER_IMAGE = "docker.m.daocloud.io/linuxserver/blender:4.5.4"
 
 
 @dataclass(frozen=True)
@@ -24,16 +25,13 @@ def build_blender_command(
     executable: str,
     paths: BackendPaths,
     generation_args: list[str],
-    container_image: str | None = None,
-    container_args: list[str] | None = None,
+    device: str | None = None,
 ) -> list[str]:
     """Build one process command without changing host-side output paths."""
     if backend == "local":
         return [executable, *_blender_arguments(paths, generation_args)]
-    if backend not in ("docker", "wsl"):
+    if backend not in ("docker", "wslc"):
         raise ValueError(f"unknown Blender backend: {backend}")
-    if not container_image:
-        raise ValueError("--container-image is required for docker and wsl backends")
 
     container_paths = BackendPaths(
         root=CONTAINER_ROOT,
@@ -52,10 +50,10 @@ def build_blender_command(
         f"{source}:{CONTAINER_ROOT}",
         "--workdir",
         str(CONTAINER_ROOT),
-        *(container_args or []),
+        *(("--gpus", "all") if str(device or "auto").lower() != "cpu" else ()),
         "--entrypoint",
         executable,
-        container_image,
+        DEFAULT_CONTAINER_IMAGE,
         *_blender_arguments(container_paths, generation_args),
     ]
 
@@ -66,7 +64,7 @@ def find_container_runtime(backend: str) -> str:
         if executable:
             return executable
         raise FileNotFoundError("Docker not found; install Docker or use --blender-backend local")
-    if backend == "wsl":
+    if backend == "wslc":
         candidates = [shutil.which("wslc"), shutil.which("wslc.exe")]
         program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
         candidates.append(str(Path(program_files) / "WSL" / "wslc.exe"))

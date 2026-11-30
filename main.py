@@ -8,9 +8,15 @@ from gauge_dataset.host import degrade, generate, review
 from gauge_dataset.synth import validate
 
 
+class _ArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, **kwargs) -> None:
+        kwargs.setdefault("allow_abbrev", False)
+        super().__init__(*args, **kwargs)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="gauge-dataset")
-    sub = parser.add_subparsers(dest="command", required=True)
+    parser = _ArgumentParser(prog="gauge-dataset")
+    sub = parser.add_subparsers(dest="command", required=True, parser_class=_ArgumentParser)
     export.add_parsers(sub)
     generate.add_parsers(sub)
     degrade.add_parser(sub)
