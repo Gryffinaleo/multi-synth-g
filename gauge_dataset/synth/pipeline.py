@@ -63,6 +63,10 @@ def _scene_name(cfg: dict, seed: int) -> str:
     return f"{cfg['mode']}_{seed:06d}"
 
 
+def _clear_failure(stats: dict, seed: int) -> None:
+    stats["failures"] = [failure for failure in stats["failures"] if failure.get("seed") != seed]
+
+
 def generate(cfg: dict) -> Path:
     """Render ``count`` scenes and return the manifest path."""
     mode = cfg["mode"]
@@ -116,6 +120,7 @@ def generate(cfg: dict) -> Path:
             image_path = out_dir / "images" / f"{scene_id}.jpg"
             annotation_path = out_dir / "annotations" / f"{scene_id}.json"
             if scene_complete(image_path, annotation_path, composition_version):
+                _clear_failure(stats, seed)
                 done += 1
                 report_progress(out_dir, done, count, started, seed, status="resuming",
                                 failures=len(stats["failures"]))
@@ -126,6 +131,7 @@ def generate(cfg: dict) -> Path:
                 )
             except Exception as error:  # one failed seed must not stop a batch
                 log("seed", seed, "FAILED", repr(error))
+                _clear_failure(stats, seed)
                 stats["failures"].append({"seed": seed, "error": repr(error)})
                 write_stats(stats_path, stats)
                 report_progress(
@@ -133,6 +139,7 @@ def generate(cfg: dict) -> Path:
                     status="rendering (last seed failed)", failures=len(stats["failures"]),
                 )
                 continue
+            _clear_failure(stats, seed)
             _update_stats(stats, row)
             manifest.write(
                 json.dumps(
@@ -191,11 +198,6 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
         bucket, view_angle = sample_view_angle(cfg, rng)
     if ood and not review:
         bucket = "large"
-        view_angle = min(
-            rng.uniform(*cfg["view_angle"]["large_range"])
-            + float((cfg.get("ood") or {}).get("view_angle_boost", 0.0)),
-            float(cfg["view_angle"].get("large_range", [20.0, 45.0])[1]),
-        )
 
     for _attempt in range(MAX_ATTEMPTS):
         composition = sample_mode_composition(cfg, rng)
@@ -205,12 +207,20 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
         bpy.context.view_layer.update()
         if rng.random() < float(cfg.get("wall_prob", 0.5)):
             add_wall(rng, asset_root, cfg)
+        attempt_view_angle = view_angle
+        if not review and bucket != "frontal":
+            attempt_view_angle = rng.uniform(*cfg["view_angle"][f"{bucket}_range"])
+            if ood:
+                attempt_view_angle = min(
+                    attempt_view_angle + float((cfg.get("ood") or {}).get("view_angle_boost", 0.0)),
+                    float(cfg["view_angle"].get("large_range", [20.0, 45.0])[1]),
+                )
         info = solve_camera(
             cfg,
             instances,
             camera,
             rng,
-            view_angle=view_angle,
+            view_angle=attempt_view_angle,
             bucket=bucket,
             extent=scene_extent(instances),
             azimuth=review.get("azimuth_deg"),

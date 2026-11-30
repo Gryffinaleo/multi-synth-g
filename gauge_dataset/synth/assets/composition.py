@@ -7,6 +7,10 @@ three-type datasets.
 """
 from __future__ import annotations
 
+import math
+from itertools import permutations
+
+from gauge_dataset.synth.constants import DIAL_RADIUS
 from gauge_dataset.synth.gauge_types import ANALOG, DIGITAL, GAUGE_TYPES, MERCURY
 
 MODE_TYPES = {
@@ -138,13 +142,19 @@ def _single_composition(cfg: dict, rng, mode: str) -> list[tuple[str, tuple[floa
     ]
 
 
-def _multi_composition(cfg: dict, rng) -> list[tuple[str, tuple[float, float], float]]:
-    """Sample one to three distinct types and assign them to random layout slots.
+def _multi_slots_fit(kinds: list[str], slots) -> bool:
+    if ANALOG not in kinds:
+        return True
+    analog_slot = slots[kinds.index(ANALOG)]
+    return all(
+        math.dist(analog_slot["xy"], slot["xy"]) >= 1.5 * DIAL_RADIUS
+        for index, slot in enumerate(slots)
+        if kinds[index] != ANALOG
+    )
 
-    The slot assignment is deliberately independent of the type.  Training a
-    router on fixed left/centre/right positions would reward a position shortcut
-    instead of the appearance of the gauge.
-    """
+
+def _multi_composition(cfg: dict, rng) -> list[tuple[str, tuple[float, float], float]]:
+    """Sample distinct types and shuffled, physically compatible layout slots."""
     weights = cfg.get("multi_n_gauges") or {"1": 1.0, "2": 1.0, "3": 1.0}
     counts = sorted(int(key) for key in weights)
     count = rng.choices(
@@ -157,6 +167,15 @@ def _multi_composition(cfg: dict, rng) -> list[tuple[str, tuple[float, float], f
     count = max(1, min(int(count), len(available), len(slots)))
     kinds = rng.sample(available, count)
     chosen_slots = rng.sample(slots, count)
+    if not _multi_slots_fit(kinds, chosen_slots):
+        compatible = [
+            candidate
+            for candidate in permutations(slots, count)
+            if _multi_slots_fit(kinds, candidate)
+        ]
+        if not compatible:
+            raise ValueError("multi layouts have no compatible slot assignment for an analog gauge")
+        chosen_slots = list(rng.choice(compatible))
     composition = []
     for kind, slot in zip(kinds, chosen_slots):
         jitter = float(slot.get("jitter", 0.06))

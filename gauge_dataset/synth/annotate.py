@@ -276,14 +276,15 @@ def _build_labels(inst, h: np.ndarray, center, width: float, height: float, spec
 
 def _build_pointer(inst, center, ticks: list[dict], width: float, height: float):
     spec = inst.spec
-    pointer_tip_local(inst)
+    tip_local = pointer_tip_local(inst)
     tip_px = project_point(pointer_tip_world(inst), width, height)
     pointer_angle = _math_angle(tip_px, center)
-    frac_seen = ((ticks[0]["angle_deg"] - pointer_angle) % 360.0) / spec.span_deg
+    local_angle = math.degrees(math.atan2(tip_local[1], tip_local[0])) % 360.0
+    frac_seen = ((spec.start_deg - local_angle) % 360.0) / spec.span_deg
     if not -0.02 <= frac_seen <= 1.02:
         raise RuntimeError(
-            f"pointer angle out of arc inst={inst.idx}: projected={pointer_angle:.2f} "
-            f"frac={frac_seen:.3f} start={ticks[0]['angle_deg']:.2f} span={spec.span_deg}"
+            f"pointer angle out of arc inst={inst.idx}: local={local_angle:.2f} "
+            f"frac={frac_seen:.3f} start={spec.start_deg:.2f} span={spec.span_deg}"
         )
     frac_seen = min(1.0, max(0.0, frac_seen))
     if abs(frac_seen - inst.read_frac) > 0.02:
