@@ -22,7 +22,7 @@ python main.py export-multi --blender-backend docker --count 2 --output dataset/
 python main.py export-multi --blender-backend wslc --count 2 --output dataset/raw/multi-wsl
 ```
 
-`docker` 与 `wslc` 使用 Blender 4.5.4 容器镜像和临时容器，渲染结束后自动删除容器；非 CPU 渲染自动传入全部 GPU。仓库挂载到容器内的 `/workspace/multi-synth-g`，配置、基础场景和输出目录必须位于仓库内。日志、生成图像和 `progress.json` 仍写在宿主机输出目录。
+`docker` 与 `wslc` 自动检测对应后端的本地镜像，从仓库名为 `blender` 且带版本号的镜像中选择 Blender 4.5 或更高版本；没有兼容镜像时会报错，不会自动拉取或绑定镜像源。两种后端均使用临时容器，渲染结束后自动删除容器；非 CPU 渲染自动传入全部 GPU。仓库挂载到容器内的 `/workspace/multi-synth-g`，配置、基础场景和输出目录必须位于仓库内。日志、生成图像和 `progress.json` 仍写在宿主机输出目录。
 
 容器只负责 Blender 渲染，光度处理和强制标注校验仍在宿主机执行，因此宿主 Python 依赖仍需安装。`--device` 支持 `auto`、`cpu`、`cuda`、`optix` 和 `oneapi`，日志同时记录请求设备与实际选中设备。
 
@@ -35,7 +35,7 @@ python main.py export-multi --blender-backend wslc --count 2 --output dataset/ra
 ```bash
 python main.py export-single --mode gauge --count 2 --output dataset/raw/gauge
 python main.py validate --dataset dataset/raw/gauge
-python main.py export-labels --source dataset/raw/gauge --output data/export/gauge
+python main.py export-labels --source dataset/raw/gauge --output dataset/export/gauge
 ```
 
 ### 数显万用表
@@ -43,7 +43,7 @@ python main.py export-labels --source dataset/raw/gauge --output data/export/gau
 ```bash
 python main.py export-single --mode digital --count 2 --output dataset/raw/digital
 python main.py validate --dataset dataset/raw/digital
-python main.py export-labels --source dataset/raw/digital --output data/export/digital
+python main.py export-labels --source dataset/raw/digital --output dataset/export/digital
 ```
 
 ### 液柱温度计
@@ -51,7 +51,7 @@ python main.py export-labels --source dataset/raw/digital --output data/export/d
 ```bash
 python main.py export-single --mode thermo --count 2 --output dataset/raw/thermo
 python main.py validate --dataset dataset/raw/thermo
-python main.py export-labels --source dataset/raw/thermo --output data/export/thermo
+python main.py export-labels --source dataset/raw/thermo --output dataset/export/thermo
 ```
 
 `thermometer` 可作为 `thermo` 的兼容别名。
@@ -61,7 +61,7 @@ python main.py export-labels --source dataset/raw/thermo --output data/export/th
 ```bash
 python main.py export-single --mode round_hygro --count 2 --output dataset/raw/round_hygro
 python main.py validate --dataset dataset/raw/round_hygro
-python main.py export-labels --source dataset/raw/round_hygro --output data/export/round_hygro
+python main.py export-labels --source dataset/raw/round_hygro --output dataset/export/round_hygro
 ```
 
 ### 圆形子盘温湿度表
@@ -69,7 +69,7 @@ python main.py export-labels --source dataset/raw/round_hygro --output data/expo
 ```bash
 python main.py export-single --mode circular_hygro --count 2 --output dataset/raw/circular_hygro
 python main.py validate --dataset dataset/raw/circular_hygro
-python main.py export-labels --source dataset/raw/circular_hygro --output data/export/circular_hygro
+python main.py export-labels --source dataset/raw/circular_hygro --output dataset/export/circular_hygro
 ```
 
 ### 数字指示仪
@@ -77,7 +77,7 @@ python main.py export-labels --source dataset/raw/circular_hygro --output data/e
 ```bash
 python main.py export-single --mode digital_indicator --count 2 --output dataset/raw/digital_indicator
 python main.py validate --dataset dataset/raw/digital_indicator
-python main.py export-labels --source dataset/raw/digital_indicator --output data/export/digital_indicator
+python main.py export-labels --source dataset/raw/digital_indicator --output dataset/export/digital_indicator
 ```
 
 用于验证或 OOD 划分的独立数显留出模板：
@@ -85,7 +85,7 @@ python main.py export-labels --source dataset/raw/digital_indicator --output dat
 ```bash
 python main.py export-single --mode digital_holdout --count 2 --output dataset/raw/digital_holdout
 python main.py validate --dataset dataset/raw/digital_holdout
-python main.py export-labels --source dataset/raw/digital_holdout --output data/export/digital_holdout
+python main.py export-labels --source dataset/raw/digital_holdout --output dataset/export/digital_holdout
 ```
 
 ### 多表型
@@ -93,7 +93,15 @@ python main.py export-labels --source dataset/raw/digital_holdout --output data/
 ```bash
 python main.py export-multi --count 2 --output dataset/raw/multi
 python main.py validate --dataset dataset/raw/multi
-python main.py export-labels --source dataset/raw/multi --output data/export/multi
+python main.py export-labels --source dataset/raw/multi --output dataset/export/multi
+```
+
+### LabelMe 数据转换
+
+`prepare` 将 LabelMe 矩形框和旋转框转换为 YOLO detect/obb 数据集。`--dataset` 默认为 `dataset/raw`，其中需包含 `full/clock` 和 `crops/clock`，每个目录存放对应的 JPG 图片与 JSON 标注。转换结果直接写入 `--output`，默认为 `dataset/export/labelme`。
+
+```bash
+python main.py prepare --dataset dataset/raw --output dataset/export/labelme
 ```
 
 ## 输出

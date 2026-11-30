@@ -1,14 +1,16 @@
 """Build local, Docker, or WSL Containers (wslc) Blender commands."""
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath
 
 
 CONTAINER_ROOT = PurePosixPath("/workspace/multi-synth-g")
-DEFAULT_CONTAINER_IMAGE = "docker.m.daocloud.io/linuxserver/blender:4.5.4"
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,7 @@ def build_blender_command(
         output=_container_path(paths.output, paths.root),
     )
     runtime = find_container_runtime(backend)
+    image = find_container_image(runtime)
     source = str(paths.root)
     return [
         runtime,
@@ -53,7 +56,7 @@ def build_blender_command(
         *(("--gpus", "all") if str(device or "auto").lower() != "cpu" else ()),
         "--entrypoint",
         executable,
-        DEFAULT_CONTAINER_IMAGE,
+        image,
         *_blender_arguments(container_paths, generation_args),
     ]
 
@@ -75,6 +78,37 @@ def find_container_runtime(backend: str) -> str:
     raise ValueError(f"unknown container backend: {backend}")
 
 
+def find_container_image(runtime: str) -> str:
+    result = subprocess.run(
+        [runtime, "images", "--format", "json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(f"failed to list container images with {runtime}: {result.stderr.strip()}")
+    candidates = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        repository = str(item.get("Repository") or "")
+        tag = str(item.get("Tag") or "")
+        match = re.fullmatch(r"(\d+)\.(\d+)(?:\.(\d+))?", tag)
+        if repository.rsplit("/", 1)[-1] != "blender" or match is None:
+            continue
+        version = tuple(int(part or 0) for part in match.groups())
+        if version >= (4, 5):
+            candidates.append((version, f"{repository}:{tag}"))
+    if not candidates:
+        raise FileNotFoundError(
+            f"no local Blender 4.5+ image found with {runtime}; pull a version-tagged image first"
+        )
+    return max(candidates)[1]
+
+
 def _blender_arguments(paths: BackendPaths, generation_args: list[str]) -> list[str]:
     return [
         "-b",
@@ -87,7 +121,7 @@ def _blender_arguments(paths: BackendPaths, generation_args: list[str]) -> list[
         "--",
         "--config",
         str(paths.config),
-        "--out",
+        "--output",
         str(paths.output),
         *generation_args,
     ]
