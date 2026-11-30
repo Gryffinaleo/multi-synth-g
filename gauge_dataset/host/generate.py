@@ -30,21 +30,21 @@ class GenerationMode:
 
 MODES = {
     "round_hygro": GenerationMode(
-        "thermo_hygrometer", "round_hygro", "configs/generation.json", "data/high-quality/round_hygro"
+        "thermo_hygrometer", "round_hygro", "configs/generation.json", "dataset/raw/round_hygro"
     ),
     "circular_hygro": GenerationMode(
-        "thermo_hygrometer", "circular_hygro", "configs/generation.json", "data/high-quality/circular_hygro"
+        "thermo_hygrometer", "circular_hygro", "configs/generation.json", "dataset/raw/circular_hygro"
     ),
     "digital_indicator": GenerationMode(
-        "digital_indicator", "digital_indicator", "configs/generation.json", "data/high-quality/digital_indicator"
+        "digital_indicator", "digital_indicator", "configs/generation.json", "dataset/raw/digital_indicator"
     ),
     "digital_holdout": GenerationMode(
-        "digital_indicator", "digital_holdout", "configs/generation.json", "data/high-quality/digital_holdout"
+        "digital_indicator", "digital_holdout", "configs/generation.json", "dataset/raw/digital_holdout"
     ),
-    "gauge": GenerationMode("gauge", None, "configs/generation.json", "data/high-quality/gauge"),
-    "digital": GenerationMode("digital", None, "configs/generation.json", "data/high-quality/digital"),
-    "thermo": GenerationMode("thermometer", None, "configs/generation.json", "data/high-quality/thermo"),
-    "multi": GenerationMode("multi", None, "configs/generation.json", "data/high-quality/multi"),
+    "gauge": GenerationMode("gauge", None, "configs/generation.json", "dataset/raw/gauge"),
+    "digital": GenerationMode("digital", None, "configs/generation.json", "dataset/raw/digital"),
+    "thermo": GenerationMode("thermometer", None, "configs/generation.json", "dataset/raw/thermo"),
+    "multi": GenerationMode("multi", None, "configs/generation.json", "dataset/raw/multi"),
 }
 MODES["thermometer"] = MODES["thermo"]
 

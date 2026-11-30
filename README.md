@@ -24,8 +24,8 @@ python -m pip install -e .
 `--blender-backend` 支持 `local`、`docker` 和 `wsl`，默认 `local`。`wsl` 指通过 WSL Containers 的 `wslc` 命令运行容器；`docker` 与 `wsl` 均使用临时容器，在渲染结束后自动删除容器。容器后端必须提供 `--container-image`，`--blender` 此时表示容器内的 Blender 命令，默认值为 `blender`。
 
 ```bash
-python main.py export-multi --blender-backend docker --container-image <blender-image> --count 2 --out data/raw/multi-docker
-python main.py export-multi --blender-backend wsl --container-image <blender-image> --count 2 --out data/raw/multi-wsl
+python main.py export-multi --blender-backend docker --container-image <blender-image> --count 2 --out dataset/raw/multi-docker
+python main.py export-multi --blender-backend wsl --container-image <blender-image> --count 2 --out dataset/raw/multi-wsl
 ```
 
 需要向容器传入 GPU 等参数时，重复添加 `--container-arg`，例如 `--container-arg=--gpus=all`。仓库会挂载到容器内的 `/workspace/multi-synth-g`；配置、基础场景和输出目录必须位于仓库内。日志、生成图像和 `progress.json` 仍写在宿主机输出目录，终端进度显示保持不变。
@@ -78,7 +78,7 @@ python main.py export-single --mode <表型> --count 20 --start 3001 --device cp
 | `digital` | 数显万用表 |
 | `thermo` | 液柱温度计 |
 
-`thermometer` 是 `thermo` 的兼容别名，输出仍归入 `thermo`。`digital` 与 `digital_indicator` 使用不同模板，不能互换。未指定 `--out` 时，结果写入 `data/high-quality/<表型>`。
+`thermometer` 是 `thermo` 的兼容别名，输出仍归入 `thermo`。`digital` 与 `digital_indicator` 使用不同模板，不能互换。未指定 `--out` 时，结果写入 `dataset/raw/<表型>`。
 
 ## 多表型生成
 
@@ -86,7 +86,7 @@ python main.py export-single --mode <表型> --count 20 --start 3001 --device cp
 python main.py export-multi --count 20 --start 5401
 ```
 
-`export-multi` 使用 `multi` profile，从压力表、万用表和液柱温度计中抽取不重复类型并随机构图，不会拆成多次单表型任务。当前 `multi_n_gauges` 配置为每场 2 台，因此不保证三种仪表同时出现；默认输出为 `data/high-quality/multi`。
+`export-multi` 使用 `multi` profile，从压力表、万用表和液柱温度计中抽取不重复类型并随机构图，不会拆成多次单表型任务。当前 `multi_n_gauges` 配置为每场 2 台，因此不保证三种仪表同时出现；默认输出为 `dataset/raw/multi`。
 
 ## 配置
 
@@ -128,8 +128,8 @@ python main.py export-labels --source dataset/raw/synth-gauge --out data/export/
 导出器支持 `detect`、`pose`、`obb`、`text`、`router`、`screen`、`thermo_pose` 和 `crnn`，实际内容按仪表读数方式生成。数显 unit 与温度计 range 分类数据可分别导出：
 
 ```bash
-python main.py export-classify --task unit --source data/high-quality/digital --out data/export/digital/unit
-python main.py export-classify --task range --source data/high-quality/thermo --out data/export/thermo/range
+python main.py export-classify --task unit --source dataset/raw/digital --out data/export/digital/unit
+python main.py export-classify --task range --source dataset/raw/thermo --out data/export/thermo/range
 ```
 
 ## 目录

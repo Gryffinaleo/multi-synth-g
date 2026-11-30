@@ -1,12 +1,12 @@
 {
-  "output": "data/high-quality",
+  "output": "dataset/raw",
   "n_gauges": {
     "1": 1.0
   },
   "multi_n_gauges": {
     "2": 1.0
   },
-  "composition_version": 4,
+  "composition_version": 5,
   "mode_layouts": {
     "gauge": {
       "xy": [
@@ -1393,7 +1393,7 @@
   "profiles": {
     "round_hygro": {
       "mode": "thermo_hygrometer",
-      "output": "data/high-quality/round_hygro",
+      "output": "dataset/raw/round_hygro",
       "start_seed": 3001,
       "asset_library": "assets/generated",
       "camera_fov_deg": [
@@ -1421,7 +1421,7 @@
     },
     "circular_hygro": {
       "mode": "thermo_hygrometer",
-      "output": "data/high-quality/circular_hygro",
+      "output": "dataset/raw/circular_hygro",
       "start_seed": 3001,
       "asset_library": "assets/generated",
       "camera_fov_deg": [
@@ -1449,7 +1449,7 @@
     },
     "digital_indicator": {
       "mode": "digital_indicator",
-      "output": "data/high-quality/digital_indicator",
+      "output": "dataset/raw/digital_indicator",
       "start_seed": 3001,
       "asset_library": "assets/generated",
       "camera_fov_deg": [
@@ -1477,7 +1477,7 @@
     },
     "digital_holdout": {
       "mode": "digital_indicator",
-      "output": "data/high-quality/digital_holdout",
+      "output": "dataset/raw/digital_holdout",
       "start_seed": 3001,
       "asset_library": "assets/generated",
       "camera_fov_deg": [
@@ -1505,19 +1505,19 @@
     },
     "gauge": {
       "mode": "gauge",
-      "output": "data/high-quality/gauge"
+      "output": "dataset/raw/gauge"
     },
     "digital": {
       "mode": "digital",
-      "output": "data/high-quality/digital"
+      "output": "dataset/raw/digital"
     },
     "thermo": {
       "mode": "thermometer",
-      "output": "data/high-quality/thermo"
+      "output": "dataset/raw/thermo"
     },
     "multi": {
       "mode": "multi",
-      "output": "data/high-quality/multi",
+      "output": "dataset/raw/multi",
       "type_size_targets": {
         "analog_pointer": [
           0.2,
