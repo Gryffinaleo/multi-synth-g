@@ -2,14 +2,10 @@ __pycache__/
 *.py[cod]
 .venv/
 *.egg-info/
-build/
-dist/
+docs/
 .kimi-handoff/
-data/
+.superpowers/
 dataset/
-output/
-outputs/
-deliverables/
 *.zip
 *.blend1
 *.blend2
@@ -17,3 +13,5 @@ render.log
 .DS_Store
 Thumbs.db
 .tools
+assets/指针式压力表刻度参考.md
+assets/dial_face.png
