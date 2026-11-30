@@ -19,6 +19,19 @@ python -m pip install -e .
 
 生成器按 `--blender`、`SYNTH_BLENDER` 环境变量、PATH 和常见安装路径的顺序查找 Blender。找不到时，应通过 `--blender` 或 `SYNTH_BLENDER` 指向实际可执行文件。
 
+### Blender 后端
+
+`--blender-backend` 支持 `local`、`docker` 和 `wsl`，默认 `local`。`wsl` 指通过 WSL Containers 的 `wslc` 命令运行容器；`docker` 与 `wsl` 均使用临时容器，在渲染结束后自动删除容器。容器后端必须提供 `--container-image`，`--blender` 此时表示容器内的 Blender 命令，默认值为 `blender`。
+
+```bash
+python main.py export-multi --blender-backend docker --container-image <blender-image> --count 2 --out data/raw/multi-docker
+python main.py export-multi --blender-backend wsl --container-image <blender-image> --count 2 --out data/raw/multi-wsl
+```
+
+需要向容器传入 GPU 等参数时，重复添加 `--container-arg`，例如 `--container-arg=--gpus=all`。仓库会挂载到容器内的 `/workspace/multi-synth-g`；配置、基础场景和输出目录必须位于仓库内。日志、生成图像和 `progress.json` 仍写在宿主机输出目录，终端进度显示保持不变。
+
+容器只负责 Blender 渲染，光度处理和标注校验仍在宿主机执行，因此宿主 Python 依赖仍需安装。
+
 ## 快速开始
 
 先查看命令帮助，再各生成两个单表型和多表型场景：
@@ -37,7 +50,10 @@ python main.py export-multi --count 2 --out dataset/raw/synth-multi
 | `--start` | 起始种子，默认取所选 profile 的 `start_seed` |
 | `--out` | 输出目录，默认使用该表型的正式输出路径 |
 | `--config` | 配置路径，默认 `configs/generation.json` |
-| `--blender` | 显式指定 Blender 可执行文件 |
+| `--blender` | 宿主机或容器内的 Blender 可执行文件 |
+| `--blender-backend` | `local`、`docker` 或 `wsl`（wslc），默认 `local` |
+| `--container-image` | Docker／wslc 后端的 Blender 镜像 |
+| `--container-arg` | 额外的容器运行参数，可重复指定 |
 | `--device` | Cycles 设备：`auto`、`cpu`、`cuda`、`optix` 或 `oneapi`（oneAPI） |
 | `--variant` | 压力表盘变体：`main` 或 `decimal` |
 | `--no-validate` | 跳过自动校验，正式数据不建议使用 |
