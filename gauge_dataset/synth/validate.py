@@ -2,7 +2,7 @@
 
 Run with the host Python::
 
-    python main.py validate --dataset data/raw/synth
+    python main.py validate --dataset dataset/raw/synth
 """
 from __future__ import annotations
 
@@ -234,7 +234,7 @@ def validate_dataset(dataset_dir: Path, *, report: Path | None = None, every: in
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Validate a synthetic gauge dataset")
-    parser.add_argument("--dataset", default="data/raw/synth")
+    parser.add_argument("--dataset", default="dataset/raw/synth")
     parser.add_argument("--annotations", default=None)
     parser.add_argument("--report", default=None)
     args = parser.parse_args(argv)

@@ -28,7 +28,7 @@ from gauge_dataset.synth.camera import project_point
 from gauge_dataset.synth.gauge_types import ANALOG
 from gauge_dataset.synth.meshkit import add_box, add_cylinder, add_text
 from gauge_dataset.synth.scene import link
-from gauge_dataset.synth_assets.assetlib import instantiate
+from gauge_dataset.synth.assets.assetlib import instantiate
 from gauge_dataset.modeling.detail import antireflective_glass, bevel, lathe, screw, torus
 
 

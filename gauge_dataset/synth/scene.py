@@ -10,9 +10,10 @@ from mathutils import Vector
 from gauge_dataset.synth.constants import GEN_PREFIX
 
 DEVICE_ORDER = {
-    "auto": ("CUDA", "OPTIX"),
+    "auto": ("CUDA", "OPTIX", "ONEAPI"),
     "cuda": ("CUDA",),
     "optix": ("OPTIX",),
+    "oneapi": ("ONEAPI",),
 }
 
 

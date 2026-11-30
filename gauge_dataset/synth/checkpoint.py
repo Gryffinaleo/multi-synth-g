@@ -1,4 +1,4 @@
-"""Checkpoint helpers shared by the two synthetic generators.
+"""Checkpoint helpers for the synthetic scene generator.
 
 Rendering is idempotent per seed: a scene is complete only when both its image
 and its annotation exist and the annotation is valid JSON. A rerun therefore

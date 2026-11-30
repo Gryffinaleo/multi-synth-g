@@ -1,6 +1,6 @@
 """Gauge scale catalogue and dial-spec derivation.
 
-The catalogue transcribes ``references/指针式压力表刻度参考.md`` into
+The catalogue transcribes ``assets/指针式压力表刻度参考.md`` into
 machine-readable rows: ``(value_min, value_max, division_value, total_divisions)``.
 
 Every derived dial keeps the invariant ``divisions * division == vmax - vmin``

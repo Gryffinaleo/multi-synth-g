@@ -1,7 +1,7 @@
 """Blender ``-P`` entry point for ``gauge_dataset.synth``.
 
 Blender runs this file with its bundled Python; adding the repository root to
-``sys.path`` makes the ``gauge`` package importable without installing it.
+``sys.path`` makes the ``gauge_dataset`` package importable without installing it.
 """
 from __future__ import annotations
 

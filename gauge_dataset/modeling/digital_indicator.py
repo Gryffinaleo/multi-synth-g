@@ -22,7 +22,7 @@ from gauge_dataset.schema import DIGITAL_INDICATOR, convert_displacement
 from gauge_dataset.synth.gauge_types import DigitalSpec
 from gauge_dataset.synth.meshkit import add_box, add_cylinder, add_cylinder_between, add_sphere, add_text
 from gauge_dataset.synth.scene import link
-from gauge_dataset.synth_assets.instances import create_asset_digital
+from gauge_dataset.synth.assets.instances import create_asset_digital
 
 
 TEMPLATE_SPECS = {

@@ -137,7 +137,7 @@ def degrade_dataset(dataset_dir: Path, config_path: Path) -> int:
 
 def add_parser(sub: argparse._SubParsersAction) -> None:
     parser = sub.add_parser("degrade-synth", help="Apply photometric degradation to rendered images")
-    parser.add_argument("--dataset", default="data/raw/synth", help="generated dataset root")
+    parser.add_argument("--dataset", default="dataset/raw/synth", help="generated dataset root")
     parser.add_argument("--config", default="configs/generation.json", help="generation config")
     parser.set_defaults(func=run_degradation)
 
