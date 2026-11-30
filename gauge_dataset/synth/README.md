@@ -17,7 +17,7 @@ python main.py export-multi --count 200
 
 `pipeline.py` 是唯一的批量生成循环，`config.py` 统一加载 mode、profile 和模板覆盖；`procedural.py` 提供程序化仪表，`assets/` 提供可编辑资产实现。内部 CLI 为 `gauge_dataset.synth.cli`，唯一 Blender `-P` 入口为 `gauge_dataset/synth/_blender_entry.py`。设备参数支持 `auto`、`cpu`、`cuda`、`optix` 和 `oneapi`，日志同时记录请求设备与实际选中设备。
 
-输出为 `images/*.jpg`、`annotations/*.json`、`manifest.jsonl`、`progress.json` 和 `stats.json`。断点续跑只接受当前结构版本，旧标注不会被误判为完整结果。
+输出为 `images/*.jpg`、`annotations/*.json`、`manifest.jsonl`、`progress.json` 和 `stats.json`。断点续跑会校验 JPEG、完整标注、种子和当前结构版本，启动时从有效场景重建清单与统计；缺失或损坏的场景会重新渲染，完整场景不会重复计数。新标注同时记录模型来源和视角分组，供后续恢复使用。
 
 宿主校验：
 

@@ -20,7 +20,7 @@ import bpy
 from gauge_dataset.schema import make_scene_record
 from gauge_dataset.synth import annotate as annotate_module
 from gauge_dataset.synth.camera import log, sample_view_angle, scene_extent, solve_camera
-from gauge_dataset.synth.checkpoint import load_stats, scene_complete, write_stats
+from gauge_dataset.synth.checkpoint import load_manifest, load_scene, load_stats, write_stats
 from gauge_dataset.synth.config import assign_split, resolve
 from gauge_dataset.synth.dial import build_font_pool
 from gauge_dataset.synth.gauge_types import (
@@ -98,19 +98,26 @@ def generate(cfg: dict) -> Path:
         "by_n_instruments": {},
         "failures": [],
     }
-    stats = load_stats(out_dir / "stats.json") or default_stats
-    if int(stats.get("composition_version", 1)) != composition_version:
-        stats = default_stats
-        manifest_path = out_dir / "manifest.jsonl"
-        if manifest_path.exists():
-            manifest_path.unlink()
-    for key, value in default_stats.items():
-        stats.setdefault(key, value)
-    stats.setdefault("failures", [])
-    stats["mode"] = mode
-    stats["composition_version"] = composition_version
+    previous_stats = load_stats(out_dir / "stats.json") or {}
+    if previous_stats.get("composition_version", 1) == composition_version:
+        failures = previous_stats.get("failures")
+        if isinstance(failures, list):
+            default_stats["failures"] = [item for item in failures if isinstance(item, dict)]
+    stats = default_stats
     manifest_path = out_dir / "manifest.jsonl"
     stats_path = out_dir / "stats.json"
+    recovered = _recover_rows(cfg, out_dir, composition_version)
+    for row in recovered.values():
+        _clear_failure(stats, row["seed"])
+        _update_stats(stats, row)
+    manifest_path.write_text(
+        "".join(
+            json.dumps(_manifest_row(row, mode, composition_version), ensure_ascii=False) + "\n"
+            for row in recovered.values()
+        ),
+        encoding="utf-8",
+    )
+    write_stats(stats_path, stats)
     started = time.time()
     report_progress(out_dir, 0, count, started, start, status="starting")
     done = 0
@@ -119,7 +126,7 @@ def generate(cfg: dict) -> Path:
             scene_id = _scene_name(cfg, seed)
             image_path = out_dir / "images" / f"{scene_id}.jpg"
             annotation_path = out_dir / "annotations" / f"{scene_id}.json"
-            if scene_complete(image_path, annotation_path, composition_version):
+            if scene_id in recovered:
                 _clear_failure(stats, seed)
                 done += 1
                 report_progress(out_dir, done, count, started, seed, status="resuming",
@@ -142,25 +149,7 @@ def generate(cfg: dict) -> Path:
             _clear_failure(stats, seed)
             _update_stats(stats, row)
             manifest.write(
-                json.dumps(
-                    {
-                        "scene_id": row["scene_id"],
-                        "file": f"images/{row['scene_id']}.jpg",
-                        "annotation": f"annotations/{row['scene_id']}.json",
-                        "split": row["split"],
-                        "mode": mode,
-                        "template_id": row.get("template_id"),
-                        "review_case": row.get("review_case"),
-                        "composition_version": composition_version,
-                        "seed": row["seed"],
-                        "n_instruments": row["n_instruments"],
-                        "reading_methods": row["reading_methods"],
-                        "view_bucket": row["bucket"],
-                        "view_angle_deg": row["view_angle"],
-                    },
-                    ensure_ascii=False,
-                )
-                + "\n"
+                json.dumps(_manifest_row(row, mode, composition_version), ensure_ascii=False) + "\n"
             )
             write_stats(stats_path, stats)
             done += 1
@@ -173,6 +162,79 @@ def generate(cfg: dict) -> Path:
     write_stats(stats_path, stats)
     log(f"done mode={mode} generated={stats['count']} processed={done} failures={len(stats['failures'])}")
     return manifest_path
+
+
+def _manifest_row(row: dict, mode: str, composition_version: int) -> dict:
+    return {
+        "scene_id": row["scene_id"],
+        "file": f"images/{row['scene_id']}.jpg",
+        "annotation": f"annotations/{row['scene_id']}.json",
+        "split": row["split"],
+        "mode": mode,
+        "template_id": row.get("template_id"),
+        "review_case": row.get("review_case"),
+        "composition_version": composition_version,
+        "seed": row["seed"],
+        "n_instruments": row["n_instruments"],
+        "reading_methods": row["reading_methods"],
+        "view_bucket": row.get("bucket"),
+        "view_angle_deg": row.get("view_angle"),
+    }
+
+
+def _recover_rows(cfg: dict, out_dir: Path, composition_version: int) -> dict[str, dict]:
+    previous = load_manifest(out_dir / "manifest.jsonl")
+    rows = {}
+    for annotation_path in sorted((out_dir / "annotations").glob("*.json")):
+        try:
+            seed = int(annotation_path.stem.rsplit("_", 1)[1])
+        except (IndexError, ValueError):
+            continue
+        image_path = out_dir / "images" / f"{annotation_path.stem}.jpg"
+        record = load_scene(image_path, annotation_path, composition_version, seed)
+        if record is not None:
+            rows[record["scene_id"]] = _row_from_record(record, cfg, previous.get(record["scene_id"]))
+    return rows
+
+
+def _row_from_record(record: dict, cfg: dict, previous: dict | None) -> dict:
+    previous = previous or {}
+    camera = record["camera"]
+    template_id = cfg.get("template") or ("thermo" if cfg["mode"] == "thermometer" else None)
+    return {
+        "scene_id": record["scene_id"],
+        "split": record["split"],
+        "seed": record["seed"],
+        "n_instruments": len(record["instruments"]),
+        "reading_methods": sorted({item["reading_method"] for item in record["instruments"]}),
+        "sources": _record_sources(record, cfg),
+        "template_id": previous.get("template_id", template_id),
+        "review_case": previous.get("review_case", _review_case(cfg, record["seed"]).get("name")),
+        "bucket": camera.get("view_bucket") or previous.get("view_bucket"),
+        "view_angle": round(float(camera["view_angle_deg"]), 2),
+    }
+
+
+def _record_sources(record: dict, cfg: dict) -> list[str]:
+    stored = record.get("source_models")
+    if isinstance(stored, list) and stored and all(isinstance(item, str) for item in stored):
+        return sorted(set(stored))
+    if cfg.get("template"):
+        return [cfg["template"]]
+    source_mix = cfg.get("source_mix") or {}
+    sources = set()
+    for instrument in record["instruments"]:
+        candidates = source_mix.get(instrument["reading_method"]) or {}
+        template_id = instrument.get("template_id")
+        if template_id in candidates:
+            sources.add(template_id)
+        elif len(candidates) == 1:
+            sources.add(next(iter(candidates)))
+        elif "procedural" in candidates:
+            sources.add("procedural")
+        elif template_id:
+            sources.add(str(template_id))
+    return sorted(sources)
 
 
 def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
@@ -262,6 +324,7 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
             camera={
                 "location": [round(float(value), 4) for value in camera.location],
                 "view_angle_deg": round(info["view_angle"], 3),
+                "view_bucket": info["bucket"],
                 "azimuth_deg": round(info["azimuth"], 3),
                 "roll_deg": round(info["roll"], 3),
                 "fov_deg": round(math.degrees(float(camera.data.angle)), 3),
@@ -269,10 +332,11 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
             },
             instruments=instruments,
         )
+        sources = {getattr(instance, "source", "procedural") for instance in instances}
+        record["source_models"] = sorted(sources)
         (out_dir / "annotations" / f"{name}.json").write_text(
             json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8"
         )
-        sources = {getattr(instance, "source", "procedural") for instance in instances}
         _discard_scene()
         return {
             "scene_id": name,

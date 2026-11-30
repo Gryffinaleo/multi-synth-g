@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gauge_dataset.host.blender_backend import BackendPaths, build_blender_command
-from gauge_dataset.host.degrade import degrade_dataset
+from gauge_dataset.host.degrade import degrade_dataset, recover_degradation
 from gauge_dataset.host.lfs import ensure_lfs_assets
 from gauge_dataset.host.render import run_render
 from gauge_dataset.synth import validate
@@ -128,6 +128,7 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
         device=device,
     )
     output.mkdir(parents=True, exist_ok=True)
+    recover_degradation(output)
 
     print(f"[main] mode={public_mode} profile={profile} internal_mode={mode.internal_mode} template={mode.template or 'auto'}")
     print(f"[main] config={config} output={output} count={count} start={start}")

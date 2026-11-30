@@ -108,6 +108,8 @@ python main.py prepare --dataset dataset/raw --output dataset/export/labelme
 
 原始数据写入 `--output` 目录，未指定时写入 `dataset/raw/<表型>`。目录主要包括 `images/`、`annotations/` 和 `validation_report.json`。验证失败时命令返回非零状态。
 
+所有生成命令自动支持断点续跑，无需额外参数。中断后使用相同的表型、输出目录和种子范围重新执行命令即可；需要扩产时保持起始种子不变并增大 `--count`。启动时会校验已有 JPEG 和标注，重建 `manifest.jsonl` 与 `stats.json`，跳过完整场景，只重做缺失、损坏或结构版本过期的场景。光度处理中断时会恢复临时原件，避免重复处理。不同表型或配置应使用不同输出目录。
+
 当前 `composition_version = 5`。旧版本场景不能直接视为当前版本的完整检查点，续产前应重新生成。
 
 标签写入 `export-labels` 指定的目录。导出器会生成当前表型适用的 YOLO 检测、关键点、旋转框、文本、路由、屏幕、温度计关键点及 CRNN 标签。

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import random
 from pathlib import Path
 
@@ -109,7 +110,63 @@ def degrade_image(image: np.ndarray, rng, config: dict, boost: float = 1.0) -> t
     return image, {**params, "quality": quality}
 
 
+def recover_degradation(dataset_dir: Path) -> None:
+    images_dir = dataset_dir / "images"
+    annotations_dir = dataset_dir / "annotations"
+    for path in images_dir.glob("*.degrading.jpg"):
+        path.unlink()
+    for path in annotations_dir.glob("*.degrading.json"):
+        path.unlink()
+    for backup in images_dir.glob("*.resume-original"):
+        image_path = backup.with_name(backup.name.removesuffix(".resume-original"))
+        annotation_path = annotations_dir / f"{image_path.stem}.json"
+        try:
+            record = json.loads(annotation_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            record = None
+        if isinstance(record, dict) and record.get("degradation") and image_path.is_file():
+            backup.unlink()
+            continue
+        os.replace(backup, image_path)
+        if isinstance(record, dict) and record.get("degradation"):
+            record.pop("degradation", None)
+            temporary = annotation_path.with_name(f"{annotation_path.stem}.degrading.json")
+            temporary.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(temporary, annotation_path)
+
+
+def _write_degraded(
+    image_path: Path,
+    annotation_path: Path,
+    record: dict,
+    degraded: np.ndarray,
+    params: dict,
+) -> None:
+    temporary_image = image_path.with_name(f"{image_path.stem}.degrading.jpg")
+    temporary_annotation = annotation_path.with_name(f"{annotation_path.stem}.degrading.json")
+    backup = image_path.with_name(f"{image_path.name}.resume-original")
+    updated = {**record, "degradation": params}
+    try:
+        if not imwrite_unicode(temporary_image, degraded, quality=params["quality"]):
+            raise OSError(f"failed to write degraded image: {temporary_image}")
+        temporary_annotation.write_text(
+            json.dumps(updated, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        os.replace(image_path, backup)
+        os.replace(temporary_image, image_path)
+        os.replace(temporary_annotation, annotation_path)
+    except Exception:
+        if backup.exists():
+            os.replace(backup, image_path)
+        raise
+    finally:
+        temporary_image.unlink(missing_ok=True)
+        temporary_annotation.unlink(missing_ok=True)
+    backup.unlink()
+
+
 def degrade_dataset(dataset_dir: Path, config_path: Path) -> int:
+    recover_degradation(dataset_dir)
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     degradation = config.get("degradation") or {}
     ood_boost = float((config.get("ood") or {}).get("degradation_boost", 1.0))
@@ -128,9 +185,7 @@ def degrade_dataset(dataset_dir: Path, config_path: Path) -> int:
         boost = ood_boost if record.get("split") == "ood" else 1.0
         rng = random.Random(int(record.get("seed", 0)) * 2654435761 + 17)
         degraded, params = degrade_image(image, rng, degradation, boost)
-        imwrite_unicode(image_path, degraded, quality=params["quality"])
-        record["degradation"] = params
-        annotation_path.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+        _write_degraded(image_path, annotation_path, record, degraded, params)
         changed += 1
     return changed
 
