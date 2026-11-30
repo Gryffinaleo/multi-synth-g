@@ -101,6 +101,7 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
     if count <= 0:
         raise ValueError(f"count must be positive, got {count}")
     backend = args.blender_backend
+    device = args.device or overlay.get("device") or "auto"
     blender = find_blender() if backend == "local" else "blender"
     base_scene = _resolve(str(overlay.get("base_scene", DEFAULT_BASE_SCENE)))
     for path in (config, base_scene, BLENDER_ENTRY):
@@ -124,7 +125,7 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
         str(blender),
         BackendPaths(ROOT, config, base_scene, BLENDER_ENTRY, output),
         generation_args,
-        device=args.device,
+        device=device,
     )
     output.mkdir(parents=True, exist_ok=True)
 

@@ -206,7 +206,9 @@ def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=N
         )
         max_instance_angle = max((instance_view_angle(inst) for inst in instances), default=0.0)
         instance_angle_limit = float(cfg.get("max_instance_view_angle", 50.0))
-        if constraints_ok and max_instance_angle > instance_angle_limit and view_angle > 0.0:
+        for _ in range(8):
+            if not (constraints_ok and max_instance_angle > instance_angle_limit and view_angle > 0.0):
+                break
             view_angle = max(0.0, view_angle - (max_instance_angle - instance_angle_limit) - 0.1)
             place_camera(cam, distance * factor, view_angle, azimuth, cam_roll, target)
             bpy.context.view_layer.update()

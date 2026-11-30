@@ -17,9 +17,9 @@ git lfs pull
 `--blender-backend` 支持 `local`、`docker` 和 `wslc`，默认 `local`。本地后端自动查找 Blender；安装位置不在默认路径时，可通过 `SYNTH_BLENDER` 环境变量指定可执行文件。
 
 ```bash
-python main.py export-single --mode gauge --blender-backend local --count 2 --outputput dataset/raw/gauge
-python main.py export-multi --blender-backend docker --count 2 --outputput dataset/raw/multi-docker
-python main.py export-multi --blender-backend wslc --count 2 --outputput dataset/raw/multi-wsl
+python main.py export-single --mode gauge --blender-backend local --count 2 --output dataset/raw/gauge
+python main.py export-multi --blender-backend docker --count 2 --output dataset/raw/multi-docker
+python main.py export-multi --blender-backend wslc --count 2 --output dataset/raw/multi-wsl
 ```
 
 `docker` 与 `wslc` 使用 Blender 4.5.4 容器镜像和临时容器，渲染结束后自动删除容器；非 CPU 渲染自动传入全部 GPU。仓库挂载到容器内的 `/workspace/multi-synth-g`，配置、基础场景和输出目录必须位于仓库内。日志、生成图像和 `progress.json` 仍写在宿主机输出目录。

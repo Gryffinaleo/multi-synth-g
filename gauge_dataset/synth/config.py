@@ -153,6 +153,8 @@ def load_config(
     else:
         overlay = document
     cfg = deep_merge(base, overlay)
+    if "n_gauges" in overlay:
+        cfg["n_gauges"] = copy.deepcopy(overlay["n_gauges"])
     selected_mode = _resolve_mode(mode, overlay)
     cfg["mode"] = selected_mode
     cfg["types"] = dict(MODE_TYPE_COUNTS[selected_mode])
