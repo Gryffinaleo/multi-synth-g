@@ -1,8 +1,11 @@
 """Build local, Docker, or WSL Containers (wslc) Blender commands."""
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath
 
@@ -24,16 +27,13 @@ def build_blender_command(
     executable: str,
     paths: BackendPaths,
     generation_args: list[str],
-    container_image: str | None = None,
-    container_args: list[str] | None = None,
+    device: str | None = None,
 ) -> list[str]:
     """Build one process command without changing host-side output paths."""
     if backend == "local":
         return [executable, *_blender_arguments(paths, generation_args)]
-    if backend not in ("docker", "wsl"):
+    if backend not in ("docker", "wslc"):
         raise ValueError(f"unknown Blender backend: {backend}")
-    if not container_image:
-        raise ValueError("--container-image is required for docker and wsl backends")
 
     container_paths = BackendPaths(
         root=CONTAINER_ROOT,
@@ -43,6 +43,7 @@ def build_blender_command(
         output=_container_path(paths.output, paths.root),
     )
     runtime = find_container_runtime(backend)
+    image = find_container_image(runtime)
     source = str(paths.root)
     return [
         runtime,
@@ -52,10 +53,10 @@ def build_blender_command(
         f"{source}:{CONTAINER_ROOT}",
         "--workdir",
         str(CONTAINER_ROOT),
-        *(container_args or []),
+        *(("--gpus", "all") if str(device or "auto").lower() != "cpu" else ()),
         "--entrypoint",
         executable,
-        container_image,
+        image,
         *_blender_arguments(container_paths, generation_args),
     ]
 
@@ -66,7 +67,7 @@ def find_container_runtime(backend: str) -> str:
         if executable:
             return executable
         raise FileNotFoundError("Docker not found; install Docker or use --blender-backend local")
-    if backend == "wsl":
+    if backend == "wslc":
         candidates = [shutil.which("wslc"), shutil.which("wslc.exe")]
         program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
         candidates.append(str(Path(program_files) / "WSL" / "wslc.exe"))
@@ -75,6 +76,37 @@ def find_container_runtime(backend: str) -> str:
                 return str(Path(candidate).resolve())
         raise FileNotFoundError("wslc not found; install WSL Containers or use --blender-backend local")
     raise ValueError(f"unknown container backend: {backend}")
+
+
+def find_container_image(runtime: str) -> str:
+    result = subprocess.run(
+        [runtime, "images", "--format", "json"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode:
+        raise RuntimeError(f"failed to list container images with {runtime}: {result.stderr.strip()}")
+    candidates = []
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        item = json.loads(line)
+        repository = str(item.get("Repository") or "")
+        tag = str(item.get("Tag") or "")
+        match = re.fullmatch(r"(\d+)\.(\d+)(?:\.(\d+))?", tag)
+        if repository.rsplit("/", 1)[-1] != "blender" or match is None:
+            continue
+        version = tuple(int(part or 0) for part in match.groups())
+        if version >= (4, 5):
+            candidates.append((version, f"{repository}:{tag}"))
+    if not candidates:
+        raise FileNotFoundError(
+            f"no local Blender 4.5+ image found with {runtime}; pull a version-tagged image first"
+        )
+    return max(candidates)[1]
 
 
 def _blender_arguments(paths: BackendPaths, generation_args: list[str]) -> list[str]:
@@ -89,7 +121,7 @@ def _blender_arguments(paths: BackendPaths, generation_args: list[str]) -> list[
         "--",
         "--config",
         str(paths.config),
-        "--out",
+        "--output",
         str(paths.output),
         *generation_args,
     ]

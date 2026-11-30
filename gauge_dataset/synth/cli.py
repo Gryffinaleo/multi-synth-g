@@ -9,10 +9,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="gauge_dataset.synth",
         description="Render mode-specific gauge scenes with procedural or editable asset bodies",
+        allow_abbrev=False,
     )
     parser.add_argument("--config", default="configs/generation.json")
     parser.add_argument("--profile", default=None, help="profile inside a unified generation config")
-    parser.add_argument("--out", default=None)
+    parser.add_argument("--output", default=None)
     parser.add_argument("--count", type=int, default=None)
     parser.add_argument("--start", type=int, default=None)
     parser.add_argument(
@@ -61,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = load_config(
         args.config,
-        out=args.out,
+        out=args.output,
         count=args.count,
         start=args.start,
         device=args.device,

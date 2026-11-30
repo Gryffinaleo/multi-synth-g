@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from gauge_dataset.host.blender_backend import BackendPaths, build_blender_command
-from gauge_dataset.host.degrade import degrade_dataset
+from gauge_dataset.host.degrade import degrade_dataset, recover_degradation
 from gauge_dataset.host.lfs import ensure_lfs_assets
 from gauge_dataset.host.render import run_render
 from gauge_dataset.synth import validate
@@ -64,25 +64,13 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
 def _add_generation_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--count", type=int, default=None, help="number of scenes (default: selected config)")
     parser.add_argument("--start", type=int, default=None, help="first seed (default: selected config)")
-    parser.add_argument("--out", default=None, help="output directory (default: phenotype-specific production path)")
+    parser.add_argument("--output", default=None, help="output directory (default: phenotype-specific production path)")
     parser.add_argument("--config", default=None, help="unified generation JSON (default: configs/generation.json)")
     parser.add_argument(
-        "--blender",
-        default=None,
-        help="Blender executable on the host or inside the container (default: auto-detect or 'blender')",
-    )
-    parser.add_argument(
         "--blender-backend",
-        choices=("local", "docker", "wsl"),
+        choices=("local", "docker", "wslc"),
         default="local",
-        help="Blender runtime: local executable, Docker container, or WSL Containers (wslc)",
-    )
-    parser.add_argument("--container-image", default=None, help="Blender image required by docker and wsl backends")
-    parser.add_argument(
-        "--container-arg",
-        action="append",
-        default=[],
-        help="extra container-run argument; repeat or use forms such as --container-arg=--gpus=all",
+        help="Blender runtime: auto-detected local executable, Docker, or WSL Containers",
     )
     parser.add_argument(
         "--device",
@@ -92,7 +80,6 @@ def _add_generation_arguments(parser: argparse.ArgumentParser) -> None:
         help="Cycles render device (oneAPI uses the name oneapi)",
     )
     parser.add_argument("--variant", choices=("main", "decimal"), default="main", help="pressure-dial variant")
-    parser.add_argument("--no-validate", action="store_true", help="skip production annotation validation")
 
 
 def run_single(args: argparse.Namespace) -> None:
@@ -107,14 +94,15 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
     mode = MODES[public_mode]
     profile = "thermo" if public_mode == "thermometer" else public_mode
     config = _resolve(args.config or mode.config)
-    output = _resolve(args.out or mode.output)
+    output = _resolve(args.output or mode.output)
     overlay = _read_config(config, profile)
     count = args.count if args.count is not None else int(overlay.get("count", 200))
     start = args.start if args.start is not None else int(overlay.get("start_seed", 0))
     if count <= 0:
         raise ValueError(f"count must be positive, got {count}")
     backend = args.blender_backend
-    blender = find_blender(args.blender) if backend == "local" else (args.blender or "blender")
+    device = args.device or overlay.get("device") or "auto"
+    blender = find_blender() if backend == "local" else "blender"
     base_scene = _resolve(str(overlay.get("base_scene", DEFAULT_BASE_SCENE)))
     for path in (config, base_scene, BLENDER_ENTRY):
         if not path.is_file():
@@ -137,16 +125,14 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
         str(blender),
         BackendPaths(ROOT, config, base_scene, BLENDER_ENTRY, output),
         generation_args,
-        container_image=args.container_image,
-        container_args=args.container_arg,
+        device=device,
     )
     output.mkdir(parents=True, exist_ok=True)
+    recover_degradation(output)
 
     print(f"[main] mode={public_mode} profile={profile} internal_mode={mode.internal_mode} template={mode.template or 'auto'}")
     print(f"[main] config={config} output={output} count={count} start={start}")
     print(f"[main] blender-backend={backend} blender={blender} base_scene={base_scene}")
-    if backend != "local":
-        print(f"[main] container-image={args.container_image}")
 
     log_path = output / "render.log"
     progress_path = output / "progress.json"
@@ -161,12 +147,11 @@ def run_generation(public_mode: str, args: argparse.Namespace) -> None:
     print("[main] applying photometric processing")
     changed = degrade_dataset(output, config)
     print(f"[main] photometric processing complete; changed={changed}")
-    if not args.no_validate:
-        report = output / "validation_report.json"
-        print(f"[main] validating; report={report}")
-        code = validate.main(["--dataset", str(output), "--report", str(report)])
-        if code:
-            raise RuntimeError(f"dataset validation failed with exit code {code}; see {report}")
+    report = output / "validation_report.json"
+    print(f"[main] validating; report={report}")
+    code = validate.main(["--dataset", str(output), "--report", str(report)])
+    if code:
+        raise RuntimeError(f"dataset validation failed with exit code {code}; see {report}")
     print(f"[main] done; images={output / 'images'} annotations={output / 'annotations'}")
 
 
@@ -191,7 +176,7 @@ def find_blender(explicit: str | None = None) -> Path:
     for candidate in candidates:
         if candidate.is_file():
             return candidate.resolve()
-    raise FileNotFoundError("Blender not found; pass --blender or set SYNTH_BLENDER")
+    raise FileNotFoundError("Blender not found; set SYNTH_BLENDER or choose --blender-backend docker/wslc")
 
 
 def _check_generated(output: Path, start: int, count: int) -> None:

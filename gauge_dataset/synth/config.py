@@ -134,6 +134,8 @@ def load_config(
     """Load shared defaults, one optional profile, and command-line overrides."""
     base_document = json.loads(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
     base = deep_merge(copy.deepcopy(DEFAULTS), base_document)
+    if "n_gauges" in base_document:
+        base["n_gauges"] = copy.deepcopy(base_document["n_gauges"])
     if variant is not None:
         base["variant"] = variant
     if device is not None:
@@ -151,6 +153,8 @@ def load_config(
     else:
         overlay = document
     cfg = deep_merge(base, overlay)
+    if "n_gauges" in overlay:
+        cfg["n_gauges"] = copy.deepcopy(overlay["n_gauges"])
     selected_mode = _resolve_mode(mode, overlay)
     cfg["mode"] = selected_mode
     cfg["types"] = dict(MODE_TYPE_COUNTS[selected_mode])

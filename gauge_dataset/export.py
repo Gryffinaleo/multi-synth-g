@@ -54,7 +54,7 @@ KPT_SHAPES = {
 }
 EXPORT_FORMATS = YOLO_TASKS + ("crnn",)
 CLS_TASKS = ("unit", "range")
-EXPORT_ROOT = Path("data/export")
+EXPORT_ROOT = Path("dataset/export")
 LEGACY_CRNN_CHARSET = "0123456789.-MPakbr"
 _EXTRA_CRNN_CHARS = "C°F%Rpsigfcm²/hHVuΩμn"
 CRNN_CHARSET = LEGACY_CRNN_CHARSET + "".join(
@@ -65,7 +65,12 @@ NUMERIC_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
 
 def add_parsers(sub: argparse._SubParsersAction) -> None:
     prepare_parser = sub.add_parser("prepare", help="Convert LabelMe JSON into YOLO detect/obb datasets")
-    prepare_parser.add_argument("--dataset", default="data", help="dataset root directory")
+    prepare_parser.add_argument(
+        "--dataset",
+        default="dataset/raw",
+        help="LabelMe dataset root containing full/clock and crops/clock",
+    )
+    prepare_parser.add_argument("--output", default="dataset/export/labelme", help="converted dataset root")
     prepare_parser.set_defaults(func=run_prepare)
 
     add_export_labels_parser(sub)
@@ -79,9 +84,9 @@ def add_export_labels_parser(sub: argparse._SubParsersAction) -> None:
     )
     export_parser.add_argument("--source", default="dataset/raw/synth", help="generated dataset directory")
     export_parser.add_argument(
-        "--out",
+        "--output",
         default=str(EXPORT_ROOT),
-        help="export root; use data/export/<dataset> for a single mode",
+        help="export root; use dataset/export/<dataset> for a single mode",
     )
     export_parser.add_argument(
         "--negative-dirs",
@@ -102,7 +107,7 @@ def add_merge_router_parser(sub: argparse._SubParsersAction) -> None:
         default=None,
         help="router dataset directory; repeat for gauge/digital/thermometer/multi",
     )
-    parser.add_argument("--out", default="data/export/router-all", help="merged output root")
+    parser.add_argument("--output", default="dataset/export/router-all", help="merged output root")
     parser.add_argument("--overwrite", action="store_true", help="replace a non-empty output")
     parser.set_defaults(func=run_merge_router)
 
@@ -113,7 +118,7 @@ def add_export_classify_parser(sub: argparse._SubParsersAction) -> None:
     )
     parser.add_argument("--task", required=True, choices=CLS_TASKS)
     parser.add_argument("--source", required=True, help="generated dataset root")
-    parser.add_argument("--out", required=True, help="classification output root")
+    parser.add_argument("--output", required=True, help="classification output root")
     parser.add_argument("--margin", type=float, default=0.6, help="bbox margin ratio")
     parser.set_defaults(func=run_export_classify)
 
@@ -204,7 +209,7 @@ def _prepare_task(task: str, img_dir: Path, out_root: Path, val_ratio: float, se
 
 def run_prepare(args: argparse.Namespace) -> None:
     dataset_root = Path(args.dataset)
-    out_root = dataset_root / "dataset_yolo"
+    out_root = Path(args.output)
     _prepare_task("detect", dataset_root / "full" / "clock", out_root, val_ratio=0.2, seed=42)
     _prepare_task("obb", dataset_root / "crops" / "clock", out_root, val_ratio=0.2, seed=42)
 
@@ -764,7 +769,7 @@ def export_labels(source: str | Path = "dataset/raw/synth",
 
 
 def run_export_labels(args: argparse.Namespace) -> None:
-    export_labels(args.source, out_root=args.out,
+    export_labels(args.source, out_root=args.output,
                   crop_margin=0.02, full_frame=False, limit=None,
                   crnn_height=32, crnn_width=128, negative_dirs=args.negative_dirs)
 
@@ -779,7 +784,7 @@ def _link_or_copy(source: Path, target: Path) -> None:
         shutil.copy2(source, target)
 
 
-def merge_router(sources: list[str | Path], out_root: str | Path = "data/export/router-all",
+def merge_router(sources: list[str | Path], out_root: str | Path = "dataset/export/router-all",
                  overwrite: bool = False) -> Path:
     """Merge per-dataset router exports into one three-class YOLO dataset."""
     out = Path(out_root)
@@ -824,10 +829,10 @@ def run_merge_router(args: argparse.Namespace) -> None:
     sources = args.source
     if not sources:
         sources = [
-            f"data/export/{name}/router"
+            f"dataset/export/{name}/router"
             for name in ("gauge", "digital", "thermometer", "multi")
         ]
-    merge_router(sources, out_root=args.out, overwrite=args.overwrite)
+    merge_router(sources, out_root=args.output, overwrite=args.overwrite)
 
 
 _UNIT_SLUGS = {
@@ -926,4 +931,4 @@ def export_classify(task: str, source: str | Path, out_root: str | Path,
     return {"classes": classes, "counts": counts}
 
 def run_export_classify(args: argparse.Namespace) -> None:
-    export_classify(args.task, args.source, args.out, margin=args.margin)
+    export_classify(args.task, args.source, args.output, margin=args.margin)
