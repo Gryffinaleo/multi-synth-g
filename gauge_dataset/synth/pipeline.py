@@ -49,7 +49,7 @@ from gauge_dataset.synth.assets.composition import (
 )
 from gauge_dataset.synth.assets.instances import create_asset_digital, create_asset_mercury
 
-MAX_ATTEMPTS = 4
+MAX_ATTEMPTS = 5
 
 
 def _review_case(cfg: dict, seed: int) -> dict:

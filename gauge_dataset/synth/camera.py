@@ -195,6 +195,7 @@ def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=N
     fit_scale = min((width / 2.0 - margin) / half_w, (height / 2.0 - margin) / half_h)
     distance = f_px / fit_scale if fit_scale > 1.0 else 40.0
 
+    samples = []
     for factor in (0.62, 0.70, 0.78, 0.86, 0.94, 1.0, 1.08, 1.18, 1.3, 1.45):
         place_camera(cam, distance * factor, view_angle, azimuth, cam_roll, target)
         bpy.context.view_layer.update()
@@ -226,6 +227,15 @@ def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=N
             info["roll"] = cam_roll
             info["distance"] = distance * factor
             return info
+        samples.append(
+            {
+                "factor": factor,
+                "view_angle": view_angle,
+                "fit_ok": info["min_inside"] >= 0.999 and info["min_gap"] >= min_gap,
+                "size_ok": all(_size_ok(cfg, metric) for metric in info["metrics"]),
+                "angle_ok": max_instance_angle <= instance_angle_limit,
+            }
+        )
         if os.environ.get("SYNTH_DEBUG_CAM"):
             sizes = ",".join(
                 f"{m['inst'].kind[:3]}:{m['size_ratio']:.2f}/{m['size_px']:.0f}"
@@ -235,4 +245,44 @@ def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=N
                 f"  try n={len(instances)} f={factor:.2f} inside={info['min_inside']:.3f} "
                 f"gap={info['min_gap']:.1f} {sizes}"
             )
+    for left, right in zip(samples, samples[1:]):
+        if not (
+            left["size_ok"]
+            and not left["fit_ok"]
+            and left["angle_ok"]
+            and right["fit_ok"]
+            and not right["size_ok"]
+            and right["angle_ok"]
+            and left["view_angle"] == right["view_angle"]
+        ):
+            continue
+        refined_view_angle = left["view_angle"]
+        for _ in range(16):
+            factor = (left["factor"] + right["factor"]) / 2.0
+            place_camera(cam, distance * factor, refined_view_angle, azimuth, cam_roll, target)
+            bpy.context.view_layer.update()
+            info = measure_instances(instances, width, height)
+            fit_ok = info["min_inside"] >= 0.999 and info["min_gap"] >= min_gap
+            size_ok = all(_size_ok(cfg, metric) for metric in info["metrics"])
+            max_instance_angle = max((instance_view_angle(inst) for inst in instances), default=0.0)
+            angle_ok = max_instance_angle <= instance_angle_limit
+            if fit_ok and size_ok and angle_ok:
+                info["view_angle"] = refined_view_angle
+                info["bucket"] = bucket
+                info["azimuth"] = azimuth
+                info["roll"] = cam_roll
+                info["distance"] = distance * factor
+                return info
+            sample = {
+                "factor": factor,
+                "fit_ok": fit_ok,
+                "size_ok": size_ok,
+                "angle_ok": angle_ok,
+            }
+            if size_ok and not fit_ok and angle_ok:
+                left = sample
+            elif fit_ok and not size_ok and angle_ok:
+                right = sample
+            else:
+                break
     return None
