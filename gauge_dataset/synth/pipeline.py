@@ -238,7 +238,7 @@ def _record_sources(record: dict, cfg: dict) -> list[str]:
 
 
 def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
-              font_pool: list, unit_font, seed: int, out_dir: Path) -> dict:
+              font_pool: list, unit_font, seed: int, out_dir: Path, recovery=False) -> dict:
     rng = random.Random(seed)
     review = _review_case(cfg, seed)
     split = review.get("split") or assign_split(seed, cfg)
@@ -261,7 +261,7 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
     if ood and not review:
         bucket = "large"
 
-    for _attempt in range(MAX_ATTEMPTS):
+    for _attempt in range(MAX_ATTEMPTS if recovery else 4):
         composition = sample_mode_composition(cfg, rng)
         instances = _create_scene_instances(
             composition, cfg, catalog, asset_root, templates, font_pool, unit_font, rng, review
@@ -287,6 +287,7 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
             extent=scene_extent(instances),
             azimuth=review.get("azimuth_deg"),
             cam_roll=review.get("camera_roll_deg"),
+            refine=recovery,
         )
         if info is None:
             _discard_scene()
@@ -351,6 +352,11 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
             "view_angle": round(float(info["view_angle"]), 2),
         }
     _discard_scene()
+    if not recovery:
+        return run_image(
+            cfg, catalog, asset_root, templates, font_pool, unit_font, seed, out_dir,
+            recovery=True,
+        )
     raise RuntimeError(f"failed to satisfy camera constraints for seed {seed}")
 
 

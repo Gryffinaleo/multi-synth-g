@@ -169,7 +169,7 @@ def scene_extent(instances: list) -> tuple[float, float]:
 
 def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=None,
                  extent: tuple[float, float] | None = None, azimuth=None,
-                 cam_roll=None) -> dict | None:
+                 cam_roll=None, refine=False) -> dict | None:
     width, height = float(cfg["width"]), float(cfg["height"])
     if view_angle is None:
         bucket, view_angle = sample_view_angle(cfg, rng)
@@ -245,6 +245,8 @@ def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=N
                 f"  try n={len(instances)} f={factor:.2f} inside={info['min_inside']:.3f} "
                 f"gap={info['min_gap']:.1f} {sizes}"
             )
+    if not refine:
+        return None
     for left, right in zip(samples, samples[1:]):
         if not (
             left["size_ok"]
