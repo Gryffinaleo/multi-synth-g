@@ -1,22 +1,13 @@
-"""LabelMe conversion and synthetic-label export."""
+"""Synthetic-label export and router merging."""
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import random
 import re
 import shutil
 from pathlib import Path
 
-LABEL_TO_CLS = {
-    "clock": ("detect", 0),
-    "scale": ("obb", 0),
-    "center": ("obb", 1),
-    "pointor": ("obb", 2),
-    "pointer": ("obb", 2),
-}
-DETECT_NAMES = ["clock"]
 OBB_NAMES = ["scale", "center", "pointer"]
 
 KEYPOINT_ORDER = (
@@ -53,6 +44,14 @@ KPT_SHAPES = {
     "thermo_pose": ([3, 3], [0, 1, 2]),
 }
 EXPORT_FORMATS = YOLO_TASKS + ("crnn",)
+VARIANT_TASKS = {
+    "gauge": ("pose", "obb", "text", "crnn"),
+    "digital": ("screen", "crnn"),
+    "thermometer": ("thermo_pose",),
+    "thermo_hygrometer": ("pose", "obb", "text", "crnn"),
+    "digital_indicator": ("screen", "crnn"),
+    "multi": ("router",),
+}
 CLS_TASKS = ("unit", "range")
 EXPORT_ROOT = Path("dataset/export")
 LEGACY_CRNN_CHARSET = "0123456789.-MPakbr"
@@ -64,15 +63,6 @@ NUMERIC_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
 
 
 def add_parsers(sub: argparse._SubParsersAction) -> None:
-    prepare_parser = sub.add_parser("prepare", help="Convert LabelMe JSON into YOLO detect/obb datasets")
-    prepare_parser.add_argument(
-        "--dataset",
-        default="dataset/raw",
-        help="LabelMe dataset root containing full/clock and crops/clock",
-    )
-    prepare_parser.add_argument("--output", default="dataset/export/labelme", help="converted dataset root")
-    prepare_parser.set_defaults(func=run_prepare)
-
     add_export_labels_parser(sub)
     add_merge_router_parser(sub)
     add_export_classify_parser(sub)
@@ -80,19 +70,13 @@ def add_parsers(sub: argparse._SubParsersAction) -> None:
 
 def add_export_labels_parser(sub: argparse._SubParsersAction) -> None:
     export_parser = sub.add_parser(
-        "export-labels", help="Export every synthetic-label format (YOLO and CRNN)"
+        "export-labels", help="Export the label formats required by each synthetic dataset"
     )
     export_parser.add_argument("--source", default="dataset/raw/synth", help="generated dataset directory")
     export_parser.add_argument(
         "--output",
         default=str(EXPORT_ROOT),
         help="export root; use dataset/export/<dataset> for a single mode",
-    )
-    export_parser.add_argument(
-        "--negative-dirs",
-        nargs="*",
-        default=None,
-        help="extra dataset roots added as empty-label detect negatives",
     )
     export_parser.set_defaults(func=run_export_labels)
 
@@ -105,7 +89,7 @@ def add_merge_router_parser(sub: argparse._SubParsersAction) -> None:
         "--source",
         action="append",
         default=None,
-        help="router dataset directory; repeat for gauge/digital/thermometer/multi",
+        help="router dataset directory; repeat to merge explicitly selected datasets",
     )
     parser.add_argument("--output", default="dataset/export/router-all", help="merged output root")
     parser.add_argument("--overwrite", action="store_true", help="replace a non-empty output")
@@ -121,97 +105,6 @@ def add_export_classify_parser(sub: argparse._SubParsersAction) -> None:
     parser.add_argument("--output", required=True, help="classification output root")
     parser.add_argument("--margin", type=float, default=0.6, help="bbox margin ratio")
     parser.set_defaults(func=run_export_classify)
-
-
-def _rectangle_to_yolo(points, img_w: int, img_h: int) -> str:
-    (x1, y1), (x2, y2) = points[0], points[1]
-    return (f"0 {(x1 + x2) / 2 / img_w:.6f} {(y1 + y2) / 2 / img_h:.6f} "
-            f"{abs(x2 - x1) / img_w:.6f} {abs(y2 - y1) / img_h:.6f}")
-
-
-def _rotation_to_yolo(points, img_w: int, img_h: int, cls_id: int) -> str:
-    coords = []
-    for x, y in points[:4]:
-        coords += [x / img_w, y / img_h]
-    return str(cls_id) + " " + " ".join(f"{c:.6f}" for c in coords)
-
-
-def _convert_json(json_path: Path, task: str) -> tuple[str, tuple[int, int]] | None:
-    from gauge_dataset.imageio import imread_unicode
-
-    data = json.loads(json_path.read_text(encoding="utf-8"))
-    img = imread_unicode(json_path.with_suffix(".jpg"))
-    if img is None:
-        print(f"warning: Failed to read image {json_path.with_suffix('.jpg')}")
-        return None
-    img_h, img_w = img.shape[:2]
-    lines = []
-    for shape in data.get("shapes", []):
-        mapped = LABEL_TO_CLS.get(str(shape["label"]).strip().lower())
-        if mapped is None or mapped[0] != task:
-            continue
-        _, cls_id = mapped
-        stype = shape.get("shape_type")
-        if task == "detect" and stype == "rectangle":
-            lines.append(_rectangle_to_yolo(shape["points"], img_w, img_h))
-        elif task == "obb" and stype == "rotation":
-            lines.append(_rotation_to_yolo(shape["points"], img_w, img_h, cls_id))
-    return ("\n".join(lines) + "\n", (img_w, img_h)) if lines else None
-
-
-def _prepare_task(task: str, img_dir: Path, out_root: Path, val_ratio: float, seed: int) -> None:
-    src_imgs = sorted(img_dir.glob("*.jpg"))
-    if not src_imgs:
-        raise FileNotFoundError(f"No images found in {img_dir}")
-
-    labels: dict[Path, str] = {}
-    for img_path in src_imgs:
-        json_path = img_path.with_suffix(".json")
-        if json_path.exists():
-            converted = _convert_json(json_path, task)
-            if converted is not None:
-                labels[img_path] = converted[0]
-                continue
-        legacy = img_dir.parent / "labels" / (img_path.stem + ".txt")
-        if legacy.exists():
-            labels[img_path] = legacy.read_text(encoding="utf-8")
-        else:
-            print(f"warning: {img_path.name} has no available {task} annotations, skipping")
-    src_imgs = [p for p in src_imgs if p in labels]
-
-    random.seed(seed)
-    random.shuffle(src_imgs)
-    n_val = max(1, int(len(src_imgs) * val_ratio))
-    splits = {"train": src_imgs[n_val:], "val": src_imgs[:n_val]}
-
-    for split, files in splits.items():
-        out_img = out_root / task / "images" / split
-        out_lbl = out_root / task / "labels" / split
-        out_img.mkdir(parents=True, exist_ok=True)
-        out_lbl.mkdir(parents=True, exist_ok=True)
-        for img in files:
-            shutil.copy2(img, out_img / img.name)
-            (out_lbl / (img.stem + ".txt")).write_text(labels[img], encoding="utf-8")
-
-    names = DETECT_NAMES if task == "detect" else OBB_NAMES
-    yaml_path = out_root / f"{task}.yaml"
-    yaml_path.write_text(
-        f"# {task} dataset (converted from LabelMe JSON)\n"
-        f"path: {yaml_path.parent.resolve().as_posix()}\n"
-        f"train: {task}/images/train\n"
-        f"val: {task}/images/val\n"
-        f"nc: {len(names)}\n"
-        f"names: {names}\n",
-        encoding="utf-8",
-    )
-    print(f"{task}: {{'train': {len(splits['train'])}, 'val': {len(splits['val'])}}} classes={names} -> {yaml_path}")
-
-
-def run_prepare(args: argparse.Namespace) -> None:
-    dataset_root = Path(args.dataset)
-    out_root = Path(args.output)
-    _prepare_task("detect", dataset_root / "full" / "clock", out_root, val_ratio=0.2, seed=42)
-    _prepare_task("obb", dataset_root / "crops" / "clock", out_root, val_ratio=0.2, seed=42)
 
 
 def _clamp(value: float) -> float:
@@ -745,33 +638,50 @@ def _export_crnn(scenes: list[dict], out: Path, height: int, width: int) -> dict
     return counts
 
 
+def _selected_formats(scenes: list[dict]) -> tuple[str, ...]:
+    if not scenes:
+        raise ValueError("no synthetic scenes found; nothing to export")
+    variants = {scene["annotation"]["variant"] for scene in scenes}
+    unknown = sorted((variant for variant in variants if variant not in VARIANT_TASKS), key=str)
+    if unknown:
+        raise ValueError(f"no label tasks configured for variant(s): {', '.join(map(str, unknown))}")
+    selected = {fmt for variant in variants for fmt in VARIANT_TASKS[variant]}
+    return tuple(fmt for fmt in EXPORT_FORMATS if fmt in selected)
+
+
 def export_labels(source: str | Path = "dataset/raw/synth",
                   out_root: str | Path = EXPORT_ROOT, crop_margin: float = 0.02,
                   full_frame: bool = False, limit: int | None = None,
                   crnn_height: int = 32, crnn_width: int = 128,
                   negative_dirs: tuple[str, ...] | list[str] | None = None) -> None:
-    """Export every supported label format from the synthetic dataset."""
+    """Export the label formats assigned to the source dataset variants."""
     out_root = Path(out_root)
     scenes = _load_scenes(Path(source), limit)
+    formats = _selected_formats(scenes)
     negative_paths = tuple(Path(item) for item in (negative_dirs or ()))
-    print(f"scenes={len(scenes)} source={source} out_root={out_root}")
+    if negative_paths:
+        raise ValueError("negative_dirs requires detect, which is not selected for synthetic exports")
+    print(f"scenes={len(scenes)} source={source} out_root={out_root} tasks={','.join(formats)}")
     for fmt in EXPORT_FORMATS:
         target = out_root / fmt
         if target.exists():
             shutil.rmtree(target)
+        if fmt in YOLO_TASKS:
+            (out_root / f"{fmt}.yaml").unlink(missing_ok=True)
+        if fmt not in formats:
+            continue
         if fmt == "crnn":
             _export_crnn(scenes, target, crnn_height, crnn_width)
         else:
             _export_yolo(scenes, out_root, fmt,
-                         crop_margin=crop_margin, full_frame=full_frame,
-                         negative_dirs=negative_paths)
+                         crop_margin=crop_margin, full_frame=full_frame)
     print(f"datasets -> {out_root.resolve()}")
 
 
 def run_export_labels(args: argparse.Namespace) -> None:
     export_labels(args.source, out_root=args.output,
                   crop_margin=0.02, full_frame=False, limit=None,
-                  crnn_height=32, crnn_width=128, negative_dirs=args.negative_dirs)
+                  crnn_height=32, crnn_width=128)
 
 
 def _link_or_copy(source: Path, target: Path) -> None:
@@ -828,10 +738,7 @@ def merge_router(sources: list[str | Path], out_root: str | Path = "dataset/expo
 def run_merge_router(args: argparse.Namespace) -> None:
     sources = args.source
     if not sources:
-        sources = [
-            f"dataset/export/{name}/router"
-            for name in ("gauge", "digital", "thermometer", "multi")
-        ]
+        sources = ["dataset/export/multi/router"]
     merge_router(sources, out_root=args.output, overwrite=args.overwrite)
 
 

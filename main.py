@@ -1,4 +1,4 @@
-"""Standalone dataset preparation, export, degradation and validation entry point."""
+"""Standalone synthetic dataset generation, degradation, validation and label export."""
 from __future__ import annotations
 
 import argparse

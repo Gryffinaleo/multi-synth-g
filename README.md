@@ -96,13 +96,22 @@ python main.py validate --dataset dataset/raw/multi
 python main.py export-labels --source dataset/raw/multi --output dataset/export/multi
 ```
 
-### LabelMe 数据转换
+### 标签任务分配
 
-`prepare` 将 LabelMe 矩形框和旋转框转换为 YOLO detect/obb 数据集。`--dataset` 默认为 `dataset/raw`，其中需包含 `full/clock` 和 `crops/clock`，每个目录存放对应的 JPG 图片与 JSON 标注。转换结果直接写入 `--output`，默认为 `dataset/export/labelme`。
+合成数据直接由 canonical JSON 导出训练标签，不需要 LabelMe 转换。单表型数据集负责训练对应的读数模型；multi 只训练路由，根据仪表类别和检测框选择相应的单表型模型，不重复导出读数任务。
 
-```bash
-python main.py prepare --dataset dataset/raw --output dataset/export/labelme
-```
+| 数据集 | 导出任务 |
+|---|---|
+| `gauge` | `pose`、`obb`、`crnn`、`text` |
+| `digital` | `screen`、`crnn` |
+| `thermo` / `thermometer` | `thermo_pose` |
+| `round_hygro` | `pose`、`obb`、`crnn`、`text` |
+| `circular_hygro` | `pose`、`obb`、`crnn`、`text` |
+| `digital_indicator` | `screen`、`crnn` |
+| `digital_holdout` | `screen`、`crnn` |
+| `multi` | `router` |
+
+导出器根据标注中的 `variant` 自动选择任务，与输出目录名称无关。重跑导出会清除不再适用的旧任务目录和 YAML；`merge-router` 默认使用 `dataset/export/multi/router`。
 
 ## 输出
 
@@ -112,7 +121,7 @@ python main.py prepare --dataset dataset/raw --output dataset/export/labelme
 
 当前 `composition_version = 5`。旧版本场景不能直接视为当前版本的完整检查点，续产前应重新生成。
 
-标签写入 `export-labels` 指定的目录。导出器会生成当前表型适用的 YOLO 检测、关键点、旋转框、文本、路由、屏幕、温度计关键点及 CRNN 标签。
+标签写入 `export-labels` 指定的目录，只生成上表中当前表型训练所需的格式。
 
 ## 命令帮助
 
