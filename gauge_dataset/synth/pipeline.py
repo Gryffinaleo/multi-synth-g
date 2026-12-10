@@ -368,20 +368,16 @@ def _create_scene_instances(composition, cfg: dict, catalog: list, asset_root: P
         elif kind == ANALOG and source in (templates.get("thermo_hygrometer") or {}):
             from gauge_dataset.modeling.thermo_hygrometer import ThermoHygrometerInstance
 
-            instance = ThermoHygrometerInstance(
-                templates["thermo_hygrometer"][source], idx, xy, roll,
-                review.get("readings") or {}, palette,
+            template = templates["thermo_hygrometer"][source]
+            readings = review.get("readings") or _sample_hygro_readings(
+                rng, cfg, template.meta.get("channels") or []
             )
+            instance = ThermoHygrometerInstance(template, idx, xy, roll, readings, palette)
             instance.source = source
         elif kind == DIGITAL and source in (templates.get("digital_indicator") or {}):
-            from gauge_dataset.modeling.digital_indicator import create_indicator, make_indicator_spec
+            from gauge_dataset.modeling.digital_indicator import create_indicator
 
-            spec = make_indicator_spec(
-                source,
-                float(review.get("value_mm", 0.0)),
-                review.get("unit", "mm"),
-                review.get("status", "normal"),
-            )
+            spec = _sample_indicator_spec(rng, cfg, source, review)
             instance = create_indicator(
                 templates["digital_indicator"][source], idx, xy, roll, spec,
                 cfg["screen_px"], unit_font=unit_font, palette=palette,
@@ -429,6 +425,57 @@ def _sample_digital_spec(rng, cfg: dict):
     allowed = tuple(cfg.get("digital", {}).get("allowed_units", ("V", "mV")))
     unit = spec.unit if spec.unit in allowed else allowed[0]
     return replace(spec, unit=unit, mode="lcd")
+
+
+def _sample_indicator_spec(rng, cfg: dict, template_id: str, review: dict):
+    from gauge_dataset.modeling.digital_indicator import TEMPLATE_SPECS, make_indicator_spec
+
+    meta = TEMPLATE_SPECS[template_id]
+    if review:
+        return make_indicator_spec(
+            template_id,
+            float(review.get("value_mm", 0.0)),
+            review.get("unit", "mm"),
+            review.get("status", "normal"),
+        )
+    ind_cfg = cfg.get("indicator") or {}
+    blank_prob = float(ind_cfg.get("blank_prob", 0.0))
+    overload_prob = float(ind_cfg.get("overload_prob", 0.0))
+    roll = rng.random()
+    if roll < blank_prob:
+        return make_indicator_spec(template_id, 0.0, "mm", "blank")
+    if roll < blank_prob + overload_prob:
+        return make_indicator_spec(template_id, 0.0, "mm", "overload")
+    unit_probs = ind_cfg.get("unit_probs") or {"mm": 1.0}
+    units = list(unit_probs)
+    unit = rng.choices(units, weights=[float(unit_probs[name]) for name in units], k=1)[0]
+    range_mm = float(meta["range_mm"])
+    resolution = float(meta["resolution_mm"])
+    value_mm = rng.uniform(-range_mm, range_mm)
+    if rng.random() < float(ind_cfg.get("nice_prob", 0.5)):
+        step = resolution * (10 ** rng.randint(0, 2))
+        value_mm = round(value_mm / step) * step
+    value_mm = max(-range_mm, min(range_mm, round(value_mm, 6)))
+    return make_indicator_spec(template_id, value_mm, unit, "normal")
+
+
+def _sample_hygro_readings(rng, cfg: dict, channels: list) -> dict:
+    hygro_cfg = cfg.get("hygrometer") or {}
+    ranges = hygro_cfg.get("ranges") or {}
+    quantize_prob = float(hygro_cfg.get("quantize_prob", 0.0))
+    readings = {}
+    for channel in channels:
+        channel_id = channel["channel_id"]
+        start = float(channel["value_start"])
+        end = float(channel["value_end"])
+        lo, hi = ranges.get(channel_id, (start, end))
+        lo = max(float(lo), start)
+        hi = min(float(hi), end)
+        value = rng.uniform(lo, hi)
+        if rng.random() < quantize_prob:
+            value = float(round(value))
+        readings[channel_id] = round(value, 4)
+    return readings
 
 
 def _load_unit_font(asset_root: Path, cfg: dict):

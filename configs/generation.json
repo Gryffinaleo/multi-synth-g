@@ -116,6 +116,19 @@
       "°F"
     ]
   },
+  "indicator": {
+    "unit_probs": {
+      "mm": 0.85,
+      "inch": 0.15
+    },
+    "nice_prob": 0.5,
+    "blank_prob": 0.0,
+    "overload_prob": 0.0
+  },
+  "hygrometer": {
+    "quantize_prob": 0.0,
+    "ranges": {}
+  },
   "mercury": {
     "label_step_target": 10.0
   },
