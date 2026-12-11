@@ -65,7 +65,7 @@ def hide_default_objects() -> None:
 
 
 def configure_device(scene, cfg: dict) -> str:
-    """Select the Cycles device; a GPU request falls back to CPU when unavailable."""
+    """Select the Cycles device; reject an unavailable explicit GPU request."""
     requested = str(cfg.get("device", "auto")).lower()
     if requested != "cpu":
         prefs = bpy.context.preferences.addons["cycles"].preferences
@@ -82,6 +82,8 @@ def configure_device(scene, cfg: dict) -> str:
                 device.use = device.type == device_type
             scene.cycles.device = "GPU"
             return device_type.lower()
+    if requested != "auto":
+        raise RuntimeError(f"Cycles device {requested!r} was requested but no compatible GPU is available")
     scene.cycles.device = "CPU"
     return "cpu"
 
@@ -92,6 +94,9 @@ def scene_setup(cfg: dict) -> str:
     device = configure_device(scene, cfg)
     scene.cycles.samples = int(cfg["samples"])
     scene.cycles.use_denoising = bool(cfg.get("denoise", True))
+    if scene.cycles.use_denoising:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_use_gpu = bool(cfg.get("denoise_gpu", True))
     scene.cycles.max_bounces = int(cfg.get("max_bounces", 4))
     scene.cycles.transmission_bounces = int(cfg.get("transmission_bounces", 4))
     scene.render.resolution_x = int(cfg["width"])
@@ -100,7 +105,7 @@ def scene_setup(cfg: dict) -> str:
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = int(cfg.get("jpeg_quality", 92))
     scene.render.film_transparent = False
-    scene.render.use_persistent_data = False
+    scene.render.use_persistent_data = bool(cfg.get("persistent_data", True))
     threads = int(cfg.get("threads", 0) or 0)
     if threads > 0:
         scene.render.threads_mode = "FIXED"

@@ -35,6 +35,8 @@ DEFAULTS: dict = {
     "height": 720,
     "samples": 16,
     "denoise": True,
+    "denoise_gpu": True,
+    "persistent_data": True,
     "max_bounces": 2,
     "transmission_bounces": 2,
     "jpeg_quality": 92,

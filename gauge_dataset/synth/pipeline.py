@@ -239,6 +239,7 @@ def _record_sources(record: dict, cfg: dict) -> list[str]:
 
 def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
               font_pool: list, unit_font, seed: int, out_dir: Path) -> dict:
+    image_started = time.perf_counter()
     rng = random.Random(seed)
     review = _review_case(cfg, seed)
     split = review.get("split") or assign_split(seed, cfg)
@@ -315,7 +316,10 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
         name = _scene_name(cfg, seed)
         image_path = out_dir / "images" / f"{name}.jpg"
         bpy.context.scene.render.filepath = str(image_path)
+        render_started = time.perf_counter()
+        log(f"timing seed={seed} prepare_s={render_started - image_started:.3f}")
         bpy.ops.render.render(write_still=True)
+        log(f"timing seed={seed} render_s={time.perf_counter() - render_started:.3f}")
         record = make_scene_record(
             scene_id=name, file_name=f"{name}.jpg", width=cfg["width"], height=cfg["height"],
             split=split, source="synth" if cfg["mode"] == "gauge" else "synth-asset",

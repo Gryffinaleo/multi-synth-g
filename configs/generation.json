@@ -338,6 +338,8 @@
   "height": 960,
   "threads": 4,
   "denoise": true,
+  "denoise_gpu": true,
+  "persistent_data": true,
   "camera_roll_deg": [
     -15.0,
     15.0
