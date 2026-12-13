@@ -118,7 +118,7 @@ def scene_setup(cfg: dict) -> str:
     scene.cycles.use_denoising = bool(cfg.get("denoise", True))
     if scene.cycles.use_denoising:
         scene.cycles.denoiser = "OPENIMAGEDENOISE"
-        scene.cycles.denoising_use_gpu = bool(cfg.get("denoise_gpu", True))
+        scene.cycles.denoising_use_gpu = bool(cfg.get("denoise_gpu", True)) and device != "cpu"
     scene.cycles.max_bounces = int(cfg.get("max_bounces", 4))
     scene.cycles.transmission_bounces = int(cfg.get("transmission_bounces", 4))
     scene.render.resolution_x = int(cfg["width"])
