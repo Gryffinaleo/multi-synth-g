@@ -8,7 +8,6 @@ gauge large enough to be labelled (and, later, read).
 from __future__ import annotations
 
 import math
-import os
 
 import bpy
 import numpy as np
@@ -226,13 +225,4 @@ def solve_camera(cfg: dict, instances: list, cam, rng, view_angle=None, bucket=N
             info["roll"] = cam_roll
             info["distance"] = distance * factor
             return info
-        if os.environ.get("SYNTH_DEBUG_CAM"):
-            sizes = ",".join(
-                f"{m['inst'].kind[:3]}:{m['size_ratio']:.2f}/{m['size_px']:.0f}"
-                for m in info["metrics"]
-            )
-            log(
-                f"  try n={len(instances)} f={factor:.2f} inside={info['min_inside']:.3f} "
-                f"gap={info['min_gap']:.1f} {sizes}"
-            )
     return None

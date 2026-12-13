@@ -46,6 +46,7 @@ def output_lock(output_dir: Path):
         raise RuntimeError(f"another generator is using output directory: {output_dir}") from error
     try:
         handle.seek(0)
+        handle.truncate()
         handle.write(f"{os.getpid()}\n".encode("ascii"))
         handle.flush()
         yield

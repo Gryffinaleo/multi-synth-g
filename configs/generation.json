@@ -72,6 +72,8 @@
     512
   ],
   "samples": 48,
+  "oneapi_adaptive_threshold": 0.05,
+  "oneapi_adaptive_min_samples": 8,
   "max_bounces": 8,
   "transmission_bounces": 8,
   "negative_prob": 0.0,

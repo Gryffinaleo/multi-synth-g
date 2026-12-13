@@ -37,6 +37,7 @@ from gauge_dataset.synth.scene import (
     hide_default_objects,
     hide_sources,
     purge_generated,
+    render_scene,
     scene_setup,
     setup_world,
 )
@@ -67,6 +68,40 @@ def _clear_failure(stats: dict, seed: int) -> None:
     stats["failures"] = [failure for failure in stats["failures"] if failure.get("seed") != seed]
 
 
+def _restore_checkpoint(cfg: dict, out_dir: Path, composition_version: int) -> tuple[dict, dict[str, dict]]:
+    mode = cfg["mode"]
+    stats = {
+        "count": 0,
+        "mode": mode,
+        "composition_version": composition_version,
+        "by_type": {},
+        "by_source": {},
+        "by_split": {},
+        "by_n_instruments": {},
+        "failures": [],
+    }
+    previous_stats = load_stats(out_dir / "stats.json") or {}
+    if previous_stats.get("composition_version", 1) == composition_version:
+        failures = previous_stats.get("failures")
+        if isinstance(failures, list):
+            stats["failures"] = [item for item in failures if isinstance(item, dict)]
+
+    recovered = _recover_rows(cfg, out_dir, composition_version)
+    for row in recovered.values():
+        _clear_failure(stats, row["seed"])
+        _update_stats(stats, row)
+    manifest_path = out_dir / "manifest.jsonl"
+    manifest_path.write_text(
+        "".join(
+            json.dumps(_manifest_row(row, mode, composition_version), ensure_ascii=False) + "\n"
+            for row in recovered.values()
+        ),
+        encoding="utf-8",
+    )
+    write_stats(out_dir / "stats.json", stats)
+    return stats, recovered
+
+
 def generate(cfg: dict) -> Path:
     """Render ``count`` scenes and return the manifest path."""
     mode = cfg["mode"]
@@ -88,49 +123,22 @@ def generate(cfg: dict) -> Path:
     start = int(cfg["start_seed"])
     count = int(cfg["count"])
     composition_version = int(cfg.get("composition_version", 1))
-    default_stats = {
-        "count": 0,
-        "mode": mode,
-        "composition_version": composition_version,
-        "by_type": {},
-        "by_source": {},
-        "by_split": {},
-        "by_n_instruments": {},
-        "failures": [],
-    }
-    previous_stats = load_stats(out_dir / "stats.json") or {}
-    if previous_stats.get("composition_version", 1) == composition_version:
-        failures = previous_stats.get("failures")
-        if isinstance(failures, list):
-            default_stats["failures"] = [item for item in failures if isinstance(item, dict)]
-    stats = default_stats
+    stats, recovered = _restore_checkpoint(cfg, out_dir, composition_version)
     manifest_path = out_dir / "manifest.jsonl"
     stats_path = out_dir / "stats.json"
-    recovered = _recover_rows(cfg, out_dir, composition_version)
-    for row in recovered.values():
-        _clear_failure(stats, row["seed"])
-        _update_stats(stats, row)
-    manifest_path.write_text(
-        "".join(
-            json.dumps(_manifest_row(row, mode, composition_version), ensure_ascii=False) + "\n"
-            for row in recovered.values()
-        ),
-        encoding="utf-8",
-    )
-    write_stats(stats_path, stats)
     started = time.time()
     report_progress(out_dir, 0, count, started, start, status="starting")
     done = 0
     with manifest_path.open("a", encoding="utf-8") as manifest:
         for seed in range(start, start + count):
             scene_id = _scene_name(cfg, seed)
-            image_path = out_dir / "images" / f"{scene_id}.jpg"
-            annotation_path = out_dir / "annotations" / f"{scene_id}.json"
             if scene_id in recovered:
-                _clear_failure(stats, seed)
                 done += 1
-                report_progress(out_dir, done, count, started, seed, status="resuming",
-                                failures=len(stats["failures"]))
+                report_progress(
+                    out_dir, done, count, started, seed,
+                    status="done" if done == count else "resuming",
+                    failures=len(stats["failures"]),
+                )
                 continue
             try:
                 row = run_image(
@@ -237,6 +245,45 @@ def _record_sources(record: dict, cfg: dict) -> list[str]:
     return sorted(sources)
 
 
+def _sample_attempt_view(
+    cfg: dict, rng, review: dict, bucket: str, view_angle: float, ood: bool
+) -> float:
+    if review or bucket == "frontal":
+        return view_angle
+    attempt_view = rng.uniform(*cfg["view_angle"][f"{bucket}_range"])
+    if not ood:
+        return attempt_view
+    boost = float((cfg.get("ood") or {}).get("view_angle_boost", 0.0))
+    maximum = float(cfg["view_angle"].get("large_range", [20.0, 45.0])[1])
+    return min(attempt_view + boost, maximum)
+
+
+def _solve_scene_camera(
+    cfg: dict, instances: list, camera, rng, review: dict,
+    seed: int, bucket: str, attempt_view: float,
+) -> dict | None:
+    extent = scene_extent(instances)
+    info = solve_camera(
+        cfg,
+        instances,
+        camera,
+        rng,
+        view_angle=attempt_view,
+        bucket=bucket,
+        extent=extent,
+        azimuth=review.get("azimuth_deg"),
+        cam_roll=review.get("camera_roll_deg"),
+    )
+    recovery_view = float(cfg["view_angle"].get("large_range", [25.0, 45.0])[0])
+    if info is not None or review or bucket != "large" or attempt_view <= recovery_view:
+        return info
+    log(f"seed={seed} large-view camera constraints failed; retrying at {recovery_view:.2f}")
+    return solve_camera(
+        cfg, instances, camera, rng,
+        view_angle=recovery_view, bucket=bucket, extent=extent,
+    )
+
+
 def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
               font_pool: list, unit_font, seed: int, out_dir: Path) -> dict:
     image_started = time.perf_counter()
@@ -270,25 +317,8 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
         bpy.context.view_layer.update()
         if rng.random() < float(cfg.get("wall_prob", 0.5)):
             add_wall(rng, asset_root, cfg)
-        attempt_view_angle = view_angle
-        if not review and bucket != "frontal":
-            attempt_view_angle = rng.uniform(*cfg["view_angle"][f"{bucket}_range"])
-            if ood:
-                attempt_view_angle = min(
-                    attempt_view_angle + float((cfg.get("ood") or {}).get("view_angle_boost", 0.0)),
-                    float(cfg["view_angle"].get("large_range", [20.0, 45.0])[1]),
-                )
-        info = solve_camera(
-            cfg,
-            instances,
-            camera,
-            rng,
-            view_angle=attempt_view_angle,
-            bucket=bucket,
-            extent=scene_extent(instances),
-            azimuth=review.get("azimuth_deg"),
-            cam_roll=review.get("camera_roll_deg"),
-        )
+        attempt_view = _sample_attempt_view(cfg, rng, review, bucket, view_angle, ood)
+        info = _solve_scene_camera(cfg, instances, camera, rng, review, seed, bucket, attempt_view)
         if info is None:
             _discard_scene()
             continue
@@ -318,7 +348,7 @@ def run_image(cfg: dict, catalog: list, asset_root: Path, templates: dict,
         bpy.context.scene.render.filepath = str(image_path)
         render_started = time.perf_counter()
         log(f"timing seed={seed} prepare_s={render_started - image_started:.3f}")
-        bpy.ops.render.render(write_still=True)
+        render_scene()
         log(f"timing seed={seed} render_s={time.perf_counter() - render_started:.3f}")
         record = make_scene_record(
             scene_id=name, file_name=f"{name}.jpg", width=cfg["width"], height=cfg["height"],

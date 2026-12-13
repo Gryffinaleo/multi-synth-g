@@ -127,10 +127,7 @@ def _obb_line(obb8: list[float], img_w: int, img_h: int, cls: int) -> str:
 
 def _primary_scale(instrument: dict) -> dict | None:
     channel = primary_channel(instrument)
-    if channel is None:
-        return None
-    scale_id = channel.get("scale_id")
-    return next((scale for scale in instrument.get("scales") or [] if scale.get("scale_id") == scale_id), None)
+    return scale_for_channel(instrument, channel) if channel is not None else None
 
 
 def _export_channels(instrument: dict) -> list[dict]:
@@ -472,14 +469,14 @@ def _export_yolo(scenes: list[dict], out_root: Path, task: str, *,
     crop_domain = task in ("obb", "pose", "text") and not full_frame
     counts = {split: 0 for split in splits}
     objects = 0
+    if crop_domain:
+        from gauge_dataset.imageio import imread_unicode, imwrite_unicode
     bar = _progress(scenes, desc=task, unit="scene")
     for scene in bar:
         annotation = scene["annotation"]
         split = scene["split"]
         gauges = annotation.get("instruments") or []
         if crop_domain:
-            from gauge_dataset.imageio import imread_unicode, imwrite_unicode
-
             if not gauges:
                 continue
             image = imread_unicode(scene["image"])

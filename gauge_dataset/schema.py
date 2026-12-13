@@ -9,11 +9,13 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from gauge_dataset.core import ANALOG, DIGITAL, GAUGE_TYPES, MERCURY
+
 SCHEMA_VERSION = 2
-ANALOG_POINTER = "analog_pointer"
-DIGITAL_DISPLAY = "digital_display"
-LIQUID_COLUMN = "liquid_column"
-READING_METHODS = (ANALOG_POINTER, DIGITAL_DISPLAY, LIQUID_COLUMN)
+ANALOG_POINTER = ANALOG
+DIGITAL_DISPLAY = DIGITAL
+LIQUID_COLUMN = MERCURY
+READING_METHODS = GAUGE_TYPES
 INSTRUMENT_CLASSES = {
     ANALOG_POINTER: "pressure_gauge",
     DIGITAL_DISPLAY: "digital_multimeter",
