@@ -12,6 +12,7 @@ from pathlib import Path
 from gauge_dataset.host.blender_backend import BackendPaths, build_blender_command
 from gauge_dataset.host.degrade import degrade_dataset, recover_degradation
 from gauge_dataset.host.lfs import ensure_lfs_assets
+from gauge_dataset.host.output_lock import output_lock
 from gauge_dataset.host.render import run_render
 from gauge_dataset.synth import validate
 
@@ -91,6 +92,12 @@ def run_multi(args: argparse.Namespace) -> None:
 
 
 def run_generation(public_mode: str, args: argparse.Namespace) -> None:
+    output = _resolve(args.output or MODES[public_mode].output)
+    with output_lock(output):
+        _run_generation(public_mode, args)
+
+
+def _run_generation(public_mode: str, args: argparse.Namespace) -> None:
     mode = MODES[public_mode]
     profile = "thermo" if public_mode == "thermometer" else public_mode
     config = _resolve(args.config or mode.config)

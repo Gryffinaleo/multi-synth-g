@@ -72,6 +72,8 @@
     512
   ],
   "samples": 48,
+  "oneapi_adaptive_threshold": 0.05,
+  "oneapi_adaptive_min_samples": 8,
   "max_bounces": 8,
   "transmission_bounces": 8,
   "negative_prob": 0.0,
@@ -338,6 +340,8 @@
   "height": 960,
   "threads": 4,
   "denoise": true,
+  "denoise_gpu": true,
+  "persistent_data": true,
   "camera_roll_deg": [
     -15.0,
     15.0

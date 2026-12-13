@@ -2,18 +2,39 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 from tqdm import tqdm
 
 
+def _blender_environment() -> dict[str, str]:
+    env = os.environ.copy()
+    conda_prefix = env.get("CONDA_PREFIX")
+    if not conda_prefix or not env.get("LD_LIBRARY_PATH"):
+        return env
+    conda_lib = os.path.normpath(str(Path(conda_prefix) / "lib"))
+    paths = [
+        path for path in env["LD_LIBRARY_PATH"].split(os.pathsep)
+        if path and os.path.normpath(path) != conda_lib
+    ]
+    if paths:
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(paths)
+    else:
+        env.pop("LD_LIBRARY_PATH")
+    return env
+
+
 def run_render(command: list[str], cwd: Path, log_path: Path, progress_path: Path, total: int) -> int:
     """Keep Blender output in its log and display scene progress with tqdm."""
-    with log_path.open("w", encoding="utf-8") as log:
-        with tqdm(total=total, desc="render", unit="scene", dynamic_ncols=True) as bar:
-            process = subprocess.Popen(command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT)
-            return monitor_render(process, progress_path, total, bar)
+    with log_path.open("w", encoding="utf-8") as log, tqdm(
+        total=total, desc="render", unit="scene", dynamic_ncols=True
+    ) as bar:
+        process = subprocess.Popen(
+            command, cwd=cwd, stdout=log, stderr=subprocess.STDOUT, env=_blender_environment()
+        )
+        return monitor_render(process, progress_path, total, bar)
 
 
 def monitor_render(process, progress_path: Path, total: int, bar, poll_interval: float = 1.0) -> int:

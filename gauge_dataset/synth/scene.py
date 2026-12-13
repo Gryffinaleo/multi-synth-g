@@ -65,25 +65,45 @@ def hide_default_objects() -> None:
 
 
 def configure_device(scene, cfg: dict) -> str:
-    """Select the Cycles device; a GPU request falls back to CPU when unavailable."""
+    """Select the Cycles device; reject an unavailable explicit GPU request."""
     requested = str(cfg.get("device", "auto")).lower()
-    if requested != "cpu":
-        prefs = bpy.context.preferences.addons["cycles"].preferences
-        for device_type in DEVICE_ORDER[requested]:
-            try:
-                prefs.compute_device_type = device_type
-            except TypeError:  # build without that backend
-                continue
-            prefs.get_devices()
-            gpus = [device for device in prefs.devices if device.type == device_type]
-            if not gpus:
-                continue
-            for device in prefs.devices:
-                device.use = device.type == device_type
-            scene.cycles.device = "GPU"
-            return device_type.lower()
+    if requested == "cpu":
+        scene.cycles.device = "CPU"
+        return "cpu"
+
+    prefs = bpy.context.preferences.addons["cycles"].preferences
+    for device_type in DEVICE_ORDER[requested]:
+        try:
+            prefs.compute_device_type = device_type
+        except TypeError:  # build without that backend
+            continue
+        prefs.get_devices()
+        gpus = [device for device in prefs.devices if device.type == device_type]
+        if not gpus:
+            continue
+        if device_type == "ONEAPI":
+            prefs.use_oneapirt = True
+        for device in prefs.devices:
+            device.use = device.type == device_type or (device_type == "ONEAPI" and device.type == "CPU")
+        scene.cycles.device = "GPU"
+        return device_type.lower()
+
+    if requested != "auto":
+        raise RuntimeError(f"Cycles device {requested!r} was requested but no compatible GPU is available")
     scene.cycles.device = "CPU"
     return "cpu"
+
+
+def render_scene() -> None:
+    try:
+        bpy.ops.render.render(write_still=True)
+    except RuntimeError as error:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        if prefs.compute_device_type != "ONEAPI" or "Hardware Raytracing is not available" not in str(error):
+            raise
+        prefs.use_oneapirt = False
+        print("[synth] oneAPI hardware raytracing unavailable; retrying with Embree on GPU disabled", flush=True)
+        bpy.ops.render.render(write_still=True)
 
 
 def scene_setup(cfg: dict) -> str:
@@ -91,7 +111,14 @@ def scene_setup(cfg: dict) -> str:
     scene.render.engine = "CYCLES"
     device = configure_device(scene, cfg)
     scene.cycles.samples = int(cfg["samples"])
+    if device == "oneapi":
+        scene.cycles.use_adaptive_sampling = True
+        scene.cycles.adaptive_threshold = float(cfg.get("oneapi_adaptive_threshold", 0.05))
+        scene.cycles.adaptive_min_samples = int(cfg.get("oneapi_adaptive_min_samples", 8))
     scene.cycles.use_denoising = bool(cfg.get("denoise", True))
+    if scene.cycles.use_denoising:
+        scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        scene.cycles.denoising_use_gpu = bool(cfg.get("denoise_gpu", True))
     scene.cycles.max_bounces = int(cfg.get("max_bounces", 4))
     scene.cycles.transmission_bounces = int(cfg.get("transmission_bounces", 4))
     scene.render.resolution_x = int(cfg["width"])
@@ -100,7 +127,7 @@ def scene_setup(cfg: dict) -> str:
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = int(cfg.get("jpeg_quality", 92))
     scene.render.film_transparent = False
-    scene.render.use_persistent_data = False
+    scene.render.use_persistent_data = bool(cfg.get("persistent_data", True))
     threads = int(cfg.get("threads", 0) or 0)
     if threads > 0:
         scene.render.threads_mode = "FIXED"

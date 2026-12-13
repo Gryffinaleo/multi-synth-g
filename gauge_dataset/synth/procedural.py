@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import sys
 import time
 from pathlib import Path
 
@@ -49,7 +50,8 @@ def report_progress(out_dir: Path, done: int, total: int, started: float, seed: 
         f"[{bar}] {done}/{total} {percent:5.1f}% "
         f"elapsed {format_seconds(elapsed)} eta {format_seconds(eta)} {status}"
     )
-    print("\r" + line if sys_atty() else line, end="" if sys_atty() else "\n", flush=True)
+    interactive = sys.stdout.isatty()
+    print("\r" + line if interactive else line, end="" if interactive else "\n", flush=True)
     payload = {
         "done": done,
         "total": total,
@@ -70,12 +72,6 @@ def report_progress(out_dir: Path, done: int, total: int, started: float, seed: 
             Path(extra).write_text(text, encoding="utf-8")
     except OSError:
         pass
-
-
-def sys_atty() -> bool:
-    import sys
-
-    return bool(sys.stdout.isatty())
 
 
 def sample_unit(cfg: dict, rng) -> str:
