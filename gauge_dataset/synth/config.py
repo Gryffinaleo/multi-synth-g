@@ -134,10 +134,10 @@ def load_config(
     profile: str | None = None,
 ) -> dict:
     """Load shared defaults, one optional profile, and command-line overrides."""
-    base_document = json.loads(DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
-    base = deep_merge(copy.deepcopy(DEFAULTS), base_document)
-    if "n_gauges" in base_document:
-        base["n_gauges"] = copy.deepcopy(base_document["n_gauges"])
+    document = json.loads(Path(path).read_text(encoding="utf-8"))
+    base = deep_merge(copy.deepcopy(DEFAULTS), document)
+    if "n_gauges" in document:
+        base["n_gauges"] = copy.deepcopy(document["n_gauges"])
     if variant is not None:
         base["variant"] = variant
     if device is not None:
@@ -145,7 +145,6 @@ def load_config(
     base.setdefault("variant", "main")
     validate_config(base)
 
-    document = json.loads(Path(path).read_text(encoding="utf-8"))
     profiles = document.get("profiles") or {}
     if profiles:
         profile = profile or document.get("default_profile") or "multi"
