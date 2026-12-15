@@ -13,6 +13,8 @@ import re
 import struct
 from pathlib import Path
 
+from tqdm import tqdm
+
 from gauge_dataset.schema import SCHEMA_VERSION, validate_instrument
 
 NUMBER_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
@@ -203,7 +205,7 @@ def validate_annotation(record: dict, image_path: Path) -> list[str]:
     return errors
 
 
-def validate_dataset(dataset_dir: Path, *, report: Path | None = None, every: int = 25) -> dict:
+def validate_dataset(dataset_dir: Path, *, report: Path | None = None) -> dict:
     annotations_dir = dataset_dir / "annotations"
     if not annotations_dir.is_dir():
         raise FileNotFoundError(f"annotations dir not found: {annotations_dir}")
@@ -212,18 +214,19 @@ def validate_dataset(dataset_dir: Path, *, report: Path | None = None, every: in
         raise FileNotFoundError(f"no annotation JSON under {annotations_dir}")
     failures = []
     total_instruments = 0
-    for index, path in enumerate(files, start=1):
+    progress = tqdm(files, desc="validate", unit="file", dynamic_ncols=True)
+    for index, path in enumerate(progress, start=1):
         try:
             record = json.loads(path.read_text(encoding="utf-8"))
         except Exception as exc:
             failures.append({"file": path.name, "errors": [f"invalid JSON: {exc!r}"]})
+            progress.set_postfix(ok=index - len(failures), failed=len(failures))
             continue
         errors = validate_annotation(record, dataset_dir / "images" / record.get("file_name", f"{path.stem}.jpg"))
         total_instruments += len(record.get("instruments") or [])
         if errors:
             failures.append({"file": path.name, "errors": errors})
-        if index % every == 0 or index == len(files):
-            print(f"  validating [{index}/{len(files)}] ok={index - len(failures)} failed={len(failures)}", flush=True)
+        progress.set_postfix(ok=index - len(failures), failed=len(failures))
     summary = {"dataset": str(dataset_dir), "files": len(files), "ok": len(files) - len(failures),
                "failed": len(failures), "instruments": total_instruments, "failures": failures}
     if report is not None:
