@@ -100,18 +100,20 @@ python main.py export-labels --source dataset/raw/multi --output dataset/export/
 
 合成数据直接由 canonical JSON 导出训练标签，不需要 LabelMe 转换。单表型数据集负责训练对应的读数模型；multi 只训练路由，根据仪表类别和检测框选择相应的单表型模型，不重复导出读数任务。
 
-| 数据集 | 导出任务 |
-|---|---|
-| `gauge` | `pose`、`obb`、`crnn`、`text` |
-| `digital` | `screen`、`crnn` |
-| `thermo` / `thermometer` | `thermo_pose` |
-| `round_hygro` | `pose`、`obb`、`crnn`、`text` |
-| `circular_hygro` | `pose`、`obb`、`crnn`、`text` |
-| `digital_indicator` | `screen`、`crnn` |
-| `digital_holdout` | `screen`、`crnn` |
-| `multi` | `router` |
+| 数据集 | 训练标签 | 分类裁剪 |
+|---|---|---|
+| `gauge` | `pose`、`obb`、`crnn`、`text` | 无 |
+| `digital` | `screen`、`crnn` | `classify/unit` |
+| `thermo` / `thermometer` | `thermo_pose` | `classify/range` |
+| `round_hygro` | `pose`、`obb`、`crnn`、`text` | 无 |
+| `circular_hygro` | `pose`、`obb`、`crnn`、`text` | 无 |
+| `digital_indicator` | `screen`、`crnn` | `classify/unit` |
+| `digital_holdout` | `screen`、`crnn` | `classify/unit` |
+| `multi` | `router` | 无 |
 
-导出器根据标注中的 `variant` 自动选择任务，与输出目录名称无关。重跑导出会清除不再适用的旧任务目录和 YAML；`merge-router` 默认使用 `dataset/export/multi/router`。
+导出器根据标注中的 `variant` 自动选择任务，与输出目录名称无关。只需要 `export-labels` 一个命令：分类裁剪按表型自动生成，multi 只训练路由器，不重复导出读数或分类任务，也不执行额外的 router 合并。
+
+所有场景读取和导出阶段均使用 tqdm 显示进度。重跑导出会清理本命令负责的已知任务目录、分类目录和 YAML，不会删除输出根目录中的其他文件。
 
 ## 输出
 

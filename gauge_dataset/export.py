@@ -1,4 +1,4 @@
-"""Synthetic-label export and router merging."""
+"""Export training labels and classification crops from canonical scenes."""
 from __future__ import annotations
 
 import argparse
@@ -52,6 +52,13 @@ VARIANT_TASKS = {
     "digital_indicator": ("screen", "crnn"),
     "multi": ("router",),
 }
+VARIANT_CLASSIFY = {
+    "digital": ("unit",),
+    "digital_indicator": ("unit",),
+    "digital_holdout": ("unit",),
+    "thermometer": ("range",),
+}
+CLASSIFY_ROOT = "classify"
 CLS_TASKS = ("unit", "range")
 EXPORT_ROOT = Path("dataset/export")
 LEGACY_CRNN_CHARSET = "0123456789.-MPakbr"
@@ -64,8 +71,6 @@ NUMERIC_RE = re.compile(r"^-?\d+(?:\.\d+)?$")
 
 def add_parsers(sub: argparse._SubParsersAction) -> None:
     add_export_labels_parser(sub)
-    add_merge_router_parser(sub)
-    add_export_classify_parser(sub)
 
 
 def add_export_labels_parser(sub: argparse._SubParsersAction) -> None:
@@ -79,32 +84,6 @@ def add_export_labels_parser(sub: argparse._SubParsersAction) -> None:
         help="export root; use dataset/export/<dataset> for a single mode",
     )
     export_parser.set_defaults(func=run_export_labels)
-
-
-def add_merge_router_parser(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser(
-        "merge-router", help="Merge per-dataset router labels into one training set"
-    )
-    parser.add_argument(
-        "--source",
-        action="append",
-        default=None,
-        help="router dataset directory; repeat to merge explicitly selected datasets",
-    )
-    parser.add_argument("--output", default="dataset/export/router-all", help="merged output root")
-    parser.add_argument("--overwrite", action="store_true", help="replace a non-empty output")
-    parser.set_defaults(func=run_merge_router)
-
-
-def add_export_classify_parser(sub: argparse._SubParsersAction) -> None:
-    parser = sub.add_parser(
-        "export-classify", help="Export unit/range crop classification datasets"
-    )
-    parser.add_argument("--task", required=True, choices=CLS_TASKS)
-    parser.add_argument("--source", required=True, help="generated dataset root")
-    parser.add_argument("--output", required=True, help="classification output root")
-    parser.add_argument("--margin", type=float, default=0.6, help="bbox margin ratio")
-    parser.set_defaults(func=run_export_classify)
 
 
 def _clamp(value: float) -> float:
@@ -426,7 +405,8 @@ def _scene_roots(source: Path) -> list[Path]:
 def _load_scenes(source: Path, limit: int | None) -> list[dict]:
     scenes = []
     for root in _scene_roots(source):
-        for path in sorted((root / "annotations").glob("*.json")):
+        paths = sorted((root / "annotations").glob("*.json"))
+        for path in _progress(paths, desc=f"load:{root.name}", unit="scene"):
             annotation = json.loads(path.read_text(encoding="utf-8"))
             image = root / "images" / annotation["file_name"]
             if not image.is_file():
@@ -459,10 +439,9 @@ def _write_data_yaml(
 
 
 def _export_yolo(scenes: list[dict], out_root: Path, task: str, *,
-                 crop_margin: float = 0.02, full_frame: bool = False,
-                 negative_dirs: tuple[Path, ...] = ()) -> dict:
+                 crop_margin: float = 0.02, full_frame: bool = False) -> dict:
     task_dir = out_root / task
-    splits = {scene["split"] for scene in scenes} | {"train", "val"}
+    splits = sorted({scene["split"] for scene in scenes} | {"train", "val"})
     for split in splits:
         (task_dir / "images" / split).mkdir(parents=True, exist_ok=True)
         (task_dir / "labels" / split).mkdir(parents=True, exist_ok=True)
@@ -528,28 +507,6 @@ def _export_yolo(scenes: list[dict], out_root: Path, task: str, *,
         out_root / f"{task}.yaml", task_dir, TASK_NAMES[task],
         kpt_shape=kpt_shape, flip_idx=flip_idx,
     )
-    if task == "detect" and negative_dirs:
-        for source in negative_dirs:
-            source = Path(source)
-            if not (source / "annotations").is_dir():
-                print(f"[warn] negative source has no annotations: {source}")
-                continue
-            prefix = source.name
-            for scene in _load_scenes(source, None):
-                split = scene["split"]
-                image = scene["image"]
-                if not image.is_file():
-                    continue
-                dest = task_dir / "images" / split / f"{prefix}_{image.name}"
-                if not dest.exists():
-                    try:
-                        os.link(image, dest)
-                    except OSError:
-                        shutil.copy2(image, dest)
-                (task_dir / "labels" / split / f"{prefix}_{image.stem}.txt").write_text(
-                    "", encoding="utf-8")
-                counts[split] = counts.get(split, 0) + 1
-        print(f"detect negatives: {len(negative_dirs)} source dir(s)")
     print(f"{task}: domain={'crop' if crop_domain else 'full'} "
           f"scenes={counts.get('train', 0)}/{counts.get('val', 0)}/{counts.get('ood', 0)} "
           f"objects={objects}")
@@ -589,17 +546,16 @@ def _crnn_samples(annotation: dict) -> list[tuple[list[float], str]]:
 
 def _export_crnn(scenes: list[dict], out: Path, height: int, width: int) -> dict:
     import cv2
-    from tqdm import tqdm
 
     from gauge_dataset.imageio import fit_strip, imread_unicode, imwrite_unicode
 
-    splits = {scene["split"] for scene in scenes} | {"train", "val"}
+    splits = sorted({scene["split"] for scene in scenes} | {"train", "val"})
     for split in splits:
         (out / "images" / split).mkdir(parents=True, exist_ok=True)
         (out / "labels" / f"{split}.txt").parent.mkdir(parents=True, exist_ok=True)
     rows = {split: [] for split in splits}
     counts = {split: 0 for split in splits}
-    bar = tqdm(scenes, desc="crnn", unit="scene")
+    bar = _progress(scenes, desc="crnn", unit="scene")
     for scene in bar:
         annotation = scene["annotation"]
         split = scene["split"]
@@ -646,18 +602,20 @@ def _selected_formats(scenes: list[dict]) -> tuple[str, ...]:
     return tuple(fmt for fmt in EXPORT_FORMATS if fmt in selected)
 
 
+def _selected_classifications(scenes: list[dict]) -> tuple[str, ...]:
+    variants = {scene["annotation"]["variant"] for scene in scenes}
+    selected = {task for variant in variants for task in VARIANT_CLASSIFY.get(variant, ())}
+    return tuple(task for task in CLS_TASKS if task in selected)
+
+
 def export_labels(source: str | Path = "dataset/raw/synth",
                   out_root: str | Path = EXPORT_ROOT, crop_margin: float = 0.02,
                   full_frame: bool = False, limit: int | None = None,
-                  crnn_height: int = 32, crnn_width: int = 128,
-                  negative_dirs: tuple[str, ...] | list[str] | None = None) -> None:
+                  crnn_height: int = 32, crnn_width: int = 128) -> None:
     """Export the label formats assigned to the source dataset variants."""
     out_root = Path(out_root)
     scenes = _load_scenes(Path(source), limit)
     formats = _selected_formats(scenes)
-    negative_paths = tuple(Path(item) for item in (negative_dirs or ()))
-    if negative_paths:
-        raise ValueError("negative_dirs requires detect, which is not selected for synthetic exports")
     print(f"scenes={len(scenes)} source={source} out_root={out_root} tasks={','.join(formats)}")
     for fmt in EXPORT_FORMATS:
         target = out_root / fmt
@@ -672,6 +630,12 @@ def export_labels(source: str | Path = "dataset/raw/synth",
         else:
             _export_yolo(scenes, out_root, fmt,
                          crop_margin=crop_margin, full_frame=full_frame)
+    for task in CLS_TASKS:
+        target = out_root / CLASSIFY_ROOT / task
+        if target.exists():
+            shutil.rmtree(target)
+    for task in _selected_classifications(scenes):
+        _export_classify(task, scenes, out_root / CLASSIFY_ROOT / task)
     print(f"datasets -> {out_root.resolve()}")
 
 
@@ -679,64 +643,6 @@ def run_export_labels(args: argparse.Namespace) -> None:
     export_labels(args.source, out_root=args.output,
                   crop_margin=0.02, full_frame=False, limit=None,
                   crnn_height=32, crnn_width=128)
-
-
-def _link_or_copy(source: Path, target: Path) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.exists():
-        raise FileExistsError(f"duplicate merged file: {target}")
-    try:
-        os.link(source, target)
-    except OSError:
-        shutil.copy2(source, target)
-
-
-def merge_router(sources: list[str | Path], out_root: str | Path = "dataset/export/router-all",
-                 overwrite: bool = False) -> Path:
-    """Merge per-dataset router exports into one three-class YOLO dataset."""
-    out = Path(out_root)
-    if out.exists() and any(out.iterdir()):
-        if not overwrite:
-            raise FileExistsError(f"output is not empty: {out}; pass --overwrite")
-        shutil.rmtree(out)
-    paths = [Path(source) for source in sources]
-    if not paths:
-        raise ValueError("merge_router requires at least one source")
-    for split in ("train", "val", "ood"):
-        (out / "images" / split).mkdir(parents=True, exist_ok=True)
-        (out / "labels" / split).mkdir(parents=True, exist_ok=True)
-    for source in paths:
-        if not (source / "images").is_dir() or not (source / "labels").is_dir():
-            raise FileNotFoundError(f"not a router dataset: {source}")
-        for split in ("train", "val", "ood"):
-            image_dir = source / "images" / split
-            label_dir = source / "labels" / split
-            if not image_dir.is_dir():
-                continue
-            for image in sorted(image_dir.iterdir()):
-                if not image.is_file():
-                    continue
-                label = label_dir / f"{image.stem}.txt"
-                if not label.is_file():
-                    raise FileNotFoundError(f"missing router label: {label}")
-                for line in label.read_text(encoding="utf-8").splitlines():
-                    if not line.strip():
-                        continue
-                    class_id = int(line.split()[0])
-                    if class_id not in ROUTER_CLASS.values():
-                        raise ValueError(f"invalid router class {class_id} in {label}")
-                _link_or_copy(image, out / "images" / split / image.name)
-                _link_or_copy(label, out / "labels" / split / label.name)
-    _write_data_yaml(out / "router.yaml", out, ROUTER_NAMES)
-    print(f"router: {len(paths)} source(s) -> {out.resolve()}")
-    return out / "router.yaml"
-
-
-def run_merge_router(args: argparse.Namespace) -> None:
-    sources = args.source
-    if not sources:
-        sources = ["dataset/export/multi/router"]
-    merge_router(sources, out_root=args.output, overwrite=args.overwrite)
 
 
 _UNIT_SLUGS = {
@@ -772,26 +678,17 @@ def _expand_bbox(bbox, width: int, height: int, margin: float) -> tuple[int, int
     return x1, y1, x2, y2
 
 
-def _classification_bbox(instrument: dict, task: str) -> list[float] | None:
-    """Both unit and range classifiers train on the same whole-instrument domain used at inference."""
-    if task not in CLS_TASKS:
-        raise ValueError(f"unknown classification task: {task}")
-    return instrument.get("bbox_2d")
-
-
-def export_classify(task: str, source: str | Path, out_root: str | Path,
-                    margin: float = 0.6) -> dict:
+def _export_classify(task: str, scenes: list[dict], out_root: str | Path,
+                     margin: float = 0.6) -> dict:
     if task not in CLS_TASKS:
         raise ValueError(f"unknown classification task: {task}")
     from gauge_dataset.imageio import imread_unicode, imwrite_unicode
 
     out = Path(out_root)
-    if out.exists():
-        shutil.rmtree(out)
-    scenes = _load_scenes(Path(source), None)
     classes = {}
     counts = {}
-    for scene in scenes:
+    bar = _progress(scenes, desc=f"classify:{task}", unit="scene")
+    for scene in bar:
         annotation = scene["annotation"]
         split = scene["split"]
         image = imread_unicode(scene["image"])
@@ -811,7 +708,7 @@ def export_classify(task: str, source: str | Path, out_root: str | Path,
                     continue
                 slug, metadata = _range_key(instrument)
                 classes[slug] = metadata
-            bbox = _classification_bbox(instrument, task)
+            bbox = instrument.get("bbox_2d")
             if not bbox:
                 continue
             x, y, w, h = (float(value) for value in bbox)
@@ -826,6 +723,7 @@ def export_classify(task: str, source: str | Path, out_root: str | Path,
             target.parent.mkdir(parents=True, exist_ok=True)
             imwrite_unicode(target, crop)
             counts[slug] = counts.get(slug, 0) + 1
+        bar.set_postfix(crops=sum(counts.values()))
     out.mkdir(parents=True, exist_ok=True)
     (out / "classes.json").write_text(
         json.dumps({"task": task, "classes": classes, "counts": counts}, ensure_ascii=False, indent=1),
@@ -833,6 +731,3 @@ def export_classify(task: str, source: str | Path, out_root: str | Path,
     )
     print(f"{task}: classes={len(classes)} counts={counts} -> {out.resolve()}")
     return {"classes": classes, "counts": counts}
-
-def run_export_classify(args: argparse.Namespace) -> None:
-    export_classify(args.task, args.source, args.output, margin=args.margin)
