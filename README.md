@@ -28,7 +28,7 @@ python main.py export-multi --blender-backend wslc --count 2 --output dataset/ra
 
 ## 生成、验证与标签导出
 
-以下命令均在项目根目录执行，每个示例生成 2 个场景。可调整 `--count` 和 `--start` 控制数量与起始种子。生成后默认会自动验证，随后可用 `validate` 独立复验，再用 `export-labels` 导出标签。
+以下命令均在项目根目录执行，每个示例生成 2 个场景。可调整 `--count` 和 `--start` 控制数量与起始种子。生成后默认会自动验证，随后可用 `validate` 独立复验，再用 `export-inodelabels` 导出标签。
 
 ### 压力表
 
